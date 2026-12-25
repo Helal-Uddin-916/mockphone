@@ -195,7 +195,13 @@ curl "http://localhost:4000/messages?to=+919876543210&app=sms"
 - **Every number gets its own phone.**
 - **A wrong number gets the same error** that Twilio gives, so you can test that too.
 - **Keep the + and the country code in your code.** MockPhone also accepts Indian numbers without them, but the real Twilio needs them, and the real WhatsApp can [send to a wrong number](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers). The terminal reminds you.
-- **The phone also has its own page** at `http://localhost:4000`. If that port is busy, the terminal shows another one.
+- **The phone also has its own page** at `http://localhost:4000`. If that port is busy, the terminal shows another one. To choose the port yourself, set `MOCKPHONE_PORT`:
+
+  ```sh
+  MOCKPHONE_PORT=4500 npx mockphone npm run dev
+  ```
+
+  In PowerShell on Windows, run `$env:MOCKPHONE_PORT=4500` first, and then the normal command.
 - **Only the tab you look at is connected.** When you go back to another tab, it shows the messages it missed.
 
 ## On a live website
@@ -222,6 +228,7 @@ If your project calls something that isn't copied yet, MockPhone returns an erro
 **What does not work:**
 
 - **Other SMS companies, email OTPs and phone calls.** MockPhone does not see them, so they are really sent.
+- **Login services that send the OTP for you**, like Supabase, Firebase, Clerk and Auth0. The message usually leaves from their servers and not from your code, so MockPhone does not see it and it is really sent.
 - **Projects that are not Node.js**, like Python, PHP or Bun, and code that runs in an Edge runtime.
 - **Some ways of calling.** `fetch`, `node:https` and libraries that use them are caught, like `twilio` and `axios`. HTTP/2 and the `undici` package are not caught, so they reach the real service. Calls through a company proxy are not fully tested.
 - **Checking if a number exists.** Only the length and the start of a number are checked.
