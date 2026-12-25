@@ -14,12 +14,57 @@ const services = new Map([['api.twilio.com', twilioMessages], ['verify.twilio.co
 const messages = [];
 const screens = new Set();
 
+// Problems that the developer turned on, for each phone number. "stopped" and "coming" count its messages.
+export const PROBLEMS = ['late', 'lost', 'off'];
+const LATE = 10_000;
+const numbers = new Map(); // full number -> { problem, stopped, coming }
+const stateOf = (to) => numbers.get(to) ?? numbers.set(to, { problem: null, stopped: 0, coming: 0 }).get(to);
+const tell = (update) => { for (const screen of screens) screen.write(`data: ${JSON.stringify(update)}\n\n`); };
+const tellNumbers = (about) => tell({ numbers: Object.fromEntries(numbers), about });
+
+/** Every service calls this. Returns what happens to the message: { problem, wait }, wait is in milliseconds. */
 function deliver(message) {
+  const state = stateOf(message.to);
+  const { problem } = state;
+  const about = { to: message.to, app: message.app };
+  if (!problem) {
+    arrive(message);
+    return { problem, wait: 0 };
+  }
+  const name = `${message.app === 'sms' ? 'SMS' : 'WhatsApp'} to ${message.to}`;
+  if (problem === 'late') {
+    console.log(`  MockPhone: ${name} comes in ${LATE / 1000} seconds, because you test a problem`);
+    state.coming += 1;
+    setTimeout(() => {
+      state.coming -= 1;
+      arrive(message);
+      tellNumbers();
+    }, LATE);
+  } else {
+    console.log(`  MockPhone: ${name} does not arrive, because you test a problem`);
+    state.stopped += 1;
+  }
+  tellNumbers(about);
+  return { problem, wait: problem === 'late' ? LATE : 0 };
+}
+
+function setProblem(res, body) {
+  let wanted = {};
+  try { wanted = JSON.parse(body) ?? {}; } catch { /* the answer below explains it */ }
+  const to = fullNumber(wanted.to);
+  const problem = wanted.problem ?? null;
+  if (!to || (problem && !PROBLEMS.includes(problem))) return reply(res, 400, { message: `Send a phone number and a problem: null, ${PROBLEMS.join(', ')}.` });
+  Object.assign(stateOf(to), { problem, stopped: 0 });
+  tellNumbers();
+  res.writeHead(204).end();
+}
+
+function arrive(message) {
   // "code" is the OTP in the text: the first number with 4 to 8 digits.
   const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), code: message.text.match(/\b\d{4,8}\b/)?.[0] ?? null, ...message };
   messages.push(saved);
   if (messages.length > 200) messages.shift();
-  for (const screen of screens) screen.write(`data: ${JSON.stringify({ add: saved })}\n\n`);
+  tell({ add: saved });
   console.log(`  MockPhone: ${message.app === 'sms' ? 'SMS' : 'WhatsApp'} to ${message.to}`);
 }
 
@@ -34,6 +79,7 @@ function list(req, res, search) {
   if (typed !== undefined && !to) return reply(res, 400, { message: `"${typed}" is not a phone number. Write it like +919876543210.` });
   if (app && !['sms', 'whatsapp'].includes(app)) return reply(res, 400, { message: `"${app}" is not an app of this phone. Use sms or whatsapp.` });
   res.setHeader('Cache-Control', 'no-store');
+  if (numbers.get(to)?.problem) res.setHeader('X-MockPhone-Problem', numbers.get(to).problem);
   reply(res, 200, messages.filter((message) => (!to || message.to === to) && (!app || message.app === app)).reverse());
 }
 
@@ -62,15 +108,16 @@ async function handle(req, res) {
   if (pathname === '/messages' && req.method === 'GET') return list(req, res, searchParams);
   if (pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-    res.write(`data: ${JSON.stringify({ all: messages })}\n\n`);
+    res.write(`data: ${JSON.stringify({ all: messages, numbers: Object.fromEntries(numbers) })}\n\n`);
     screens.add(res);
     return res.on('close', () => screens.delete(res));
   }
   if (pathname === '/clear' && req.method === 'POST') {
     messages.length = 0;
-    for (const screen of screens) screen.write('data: {"all":[]}\n\n');
+    tell({ all: [], numbers: Object.fromEntries(numbers) });
     return res.writeHead(204).end();
   }
+  if (pathname === '/problem' && req.method === 'POST') return setProblem(res, body);
   if (pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(page);

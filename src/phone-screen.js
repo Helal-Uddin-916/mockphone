@@ -24,7 +24,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 .phone { position: fixed; right: 20px; bottom: 20px; width: 304px; max-width: calc(100vw - 24px); height: min(560px, calc(100vh - 40px)); background: var(--screen); color: var(--ink); border: 9px solid var(--shell); border-radius: 38px; z-index: 2147483647; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 44px rgb(20 26 44 / .28); animation: up .28s cubic-bezier(.2, .8, .3, 1); }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
-@media (max-width: 640px) { .phone:not(.page) { right: 12px; bottom: 12px; height: min(330px, 48vh); border-width: 7px; border-radius: 30px; } }
+@media (max-width: 640px) { .phone:not(.page) { right: 12px; bottom: 12px; height: min(430px, 64vh); border-width: 7px; border-radius: 30px; } }
 .page { position: static; margin: 24px auto; animation: none; }
 .top { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 4px 20px; font-size: 13px; font-weight: 600; }
 .label { margin: 0; padding: 5px 16px; background: var(--bubble); color: var(--ink); font-size: 12px; text-align: center; }
@@ -33,6 +33,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 .who { padding: 8px 16px; }
 .who label { display: block; font-size: 12px; color: var(--soft); }
 .who select { width: 100%; padding: 2px 0; font-size: 17px; font-weight: 600; background: var(--screen); }
+.problem { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 16px 6px; font-size: 12px; color: var(--soft); }
+.problem select { max-width: 170px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--screen); }
+.alert { margin: 0; padding: 7px 16px; background: #ffe2a8; color: #4a3000; font-size: 12px; font-weight: 600; }
 .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; }
 .tabs button { flex: 1; padding: 9px 4px; color: var(--soft); border-bottom: 2px solid transparent; }
 .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: currentColor; }
@@ -45,6 +48,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 .time { font-size: 11px; color: var(--soft); margin: 4px 0 0 4px; }
 .use { margin-top: 8px; padding: 7px 14px; border: 1px solid currentColor; border-radius: 18px; color: var(--sms); font-weight: 600; }
 .whatsapp .use { color: var(--wa); }
+.list.off { background: #0c0e13; }
+.off .empty { color: #c3c9d6; }
 .empty { margin: auto; text-align: center; color: var(--soft); padding: 0 12px; }
 .clear { padding: 11px; font-size: 13px; color: var(--soft); border-top: 1px solid var(--line); }
 .clear:hover { color: var(--ink); }
@@ -59,6 +64,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
   <div class="top"><span class="clock"></span><button class="close" type="button" aria-label="Close virtual phone"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
   <p class="label">Virtual phone: no real messages are sent</p>
   <div class="who"><label for="number">This phone's number</label><select id="number"></select></div>
+  <div class="problem"><label for="problem">Test a problem</label><select id="problem"><option value="">Normal</option><option value="late">OTP comes late</option><option value="lost">OTP is not delivered</option><option value="off">Phone is switched off</option></select></div>
+  <p class="alert" role="status" hidden></p>
   <div class="tabs" role="tablist"><button type="button" role="tab" data-app="sms">SMS</button><button type="button" role="tab" data-app="whatsapp">WhatsApp</button></div>
   <div class="list" role="log" aria-live="polite" tabindex="0"></div>
   <button class="clear" type="button">Delete all messages</button>
@@ -67,6 +74,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
   const $ = (selector) => root.querySelector(selector);
   const phone = $('.phone');
   let messages = [];
+  let states = {}; // for each number: the problem that is on, and how many messages were stopped or are still coming
   let number = null;
   let app = 'sms';
   let unread = 0;
@@ -89,21 +97,30 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     $('.clock').textContent = clock(Date.now());
     $('.count').hidden = unread === 0;
     $('.count').textContent = unread;
-    const numbers = [...new Set(messages.map((message) => message.to))].reverse();
+    const busy = Object.keys(states).filter((to) => states[to].problem || states[to].coming);
+    const numbers = [...new Set([...messages.map((message) => message.to).reverse(), ...busy])];
     if (!numbers.includes(number)) number = numbers[0] ?? null;
     $('.who').hidden = !number;
-    $('select').replaceChildren(...numbers.map((full) => new Option(spaced(full), full, false, full === number)));
+    $('#number').replaceChildren(...numbers.map((full) => new Option(spaced(full), full, false, full === number)));
     for (const tab of root.querySelectorAll('[role="tab"]')) tab.setAttribute('aria-selected', String(tab.dataset.app === app));
     $('.clear').hidden = messages.length === 0;
+    const { problem, stopped = 0, coming = 0 } = states[number] ?? {};
+    $('.problem').hidden = !number;
+    $('#problem').value = problem ?? '';
+    const count = (n, one, more) => (n === 0 ? '' : n === 1 ? ` 1 message ${one}.` : ` ${n} messages ${more}.`);
+    const alerts = { late: 'Problem is on: messages come 10 seconds late.', lost: 'Problem is on: messages are not delivered.', off: 'Problem is on: this phone is switched off.' };
+    $('.alert').textContent = `${alerts[problem] ?? ''}${count(stopped, 'was stopped', 'were stopped')}${count(coming, 'is on its way', 'are on their way')}`.trim();
+    $('.alert').hidden = !$('.alert').textContent;
 
     const mine = messages.filter((message) => message.to === number && message.app === app);
     const list = $('.list');
-    list.className = `list ${app}`;
-    list.replaceChildren(...mine.map(bubble));
-    if (mine.length === 0) {
+    const off = problem === 'off';
+    list.className = `list ${off ? 'off' : app}`;
+    list.replaceChildren(...(off ? [] : mine.map(bubble)));
+    if (off || mine.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'empty';
-      empty.textContent = messages.length ? `No ${app === 'sms' ? 'SMS' : 'WhatsApp messages'} for this number yet.` : 'No messages yet. Send an OTP from your website and it will come here.';
+      empty.textContent = off ? 'This phone is switched off.' : messages.length ? `No ${app === 'sms' ? 'SMS' : 'WhatsApp messages'} for this number yet.` : 'No messages yet. Send an OTP from your website and it will come here.';
       list.append(empty);
     }
     list.scrollTop = list.scrollHeight;
@@ -154,8 +171,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 
   $('.open').onclick = () => show(true);
   $('.close').onclick = () => show(false);
-  $('select').onchange = (event) => { number = event.target.value; draw(); };
+  $('#number').onchange = (event) => { number = event.target.value; draw(); };
   for (const tab of root.querySelectorAll('[role="tab"]')) tab.onclick = () => { app = tab.dataset.app; draw(); };
+  $('#problem').onchange = (event) => fetch(`${server}/problem`, { method: 'POST', body: JSON.stringify({ to: number, problem: event.target.value || null }) });
   $('.clear').onclick = () => fetch(`${server}/clear`, { method: 'POST' });
 
   const arrived = (message) => {
@@ -176,6 +194,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     events = new EventSource(`${server}/events`);
     events.onmessage = ({ data }) => {
       const update = JSON.parse(data);
+      if (update.numbers) states = update.numbers;
+      if (update.about) return arrived(update.about); // it was stopped or comes late, so show why
+      if (!update.add && !update.all) return draw();
       if (update.add) {
         messages.push(update.add);
         return arrived(update.add);

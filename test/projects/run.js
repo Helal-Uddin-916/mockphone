@@ -100,6 +100,16 @@ async function login(browser, project) {
   }
 }
 
+/** The login before this sent one OTP with a StatusCallback. The project keeps only reports with a right signature. */
+async function reportsArrive(project) {
+  let reports;
+  for (let i = 0; i < 30 && reports?.length !== 2; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    reports = await (await fetch(`${project.url}/reports`)).json();
+  }
+  assert.deepEqual(reports, ['sent', 'delivered']);
+}
+
 /** Opens 8 tabs, like a developer who never closes any. Only the last one is looked at. */
 async function manyTabs(browser, project) {
   const context = await browser.newContext();
@@ -155,7 +165,7 @@ async function shopLogin(browser, project, typed, shown) {
       await page.click(`button[value="${app}"]`);
       await page.locator('#otp').waitFor();
       await page.locator('mock-phone .use').last().click();
-      assert.equal(await page.locator('mock-phone select option:checked').textContent(), shown);
+      assert.equal(await page.locator('mock-phone #number option:checked').textContent(), shown);
       await page.click('#otp-step button');
       await page.getByText('You are logged in').waitFor();
     }
@@ -185,6 +195,56 @@ async function playwright(cwd) {
   assert.match(output, /9 passed/);
   assert.doesNotMatch(output, /STOPPED: a real call/);
   if (process.env.MOCKPHONE_DEBUG) console.log(output);
+}
+
+/** Turns on every problem with the menu on the phone, and looks at what a person sees. */
+async function shopProblems(browser, project) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  context.setDefaultTimeout(10_000);
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    const phone = page.locator('mock-phone');
+    const picture = (name) => process.env.MOCKPHONE_PICTURES && page.screenshot({ path: path.join(process.env.MOCKPHONE_PICTURES, `problem-${name}.png`) });
+    const send = async () => {
+      await page.goto(project.url);
+      await page.fill('#mobile', '90000 00001');
+      await page.click('button[value="sms"]');
+      await page.locator('#otp').waitFor(); // the shop always sees a normal answer
+    };
+    const choose = async (problem) => {
+      await phone.locator('#problem').selectOption({ label: problem });
+      await phone.locator('.alert').filter({ hasText: problem === 'Normal' ? '' : 'Problem is on' }).waitFor({ state: problem === 'Normal' ? 'hidden' : 'visible' });
+    };
+    const texts = phone.locator('.text');
+    await send();
+    await texts.first().waitFor();
+    await choose('OTP is not delivered');
+    await send();
+    await phone.getByText('Problem is on: messages are not delivered. 1 message was stopped.').waitFor();
+    assert.equal(await texts.count(), 1);
+    await picture('lost');
+    await choose('Phone is switched off');
+    await send();
+    await phone.locator('.empty').getByText('This phone is switched off.').waitFor();
+    assert.equal(await texts.count(), 0);
+    await picture('off');
+    await choose('OTP comes late');
+    const start = Date.now();
+    await send();
+    await phone.getByText('1 message is on its way.').waitFor();
+    assert.equal(await texts.count(), 1);
+    await picture('late');
+    await texts.nth(1).waitFor({ timeout: 13_000 });
+    assert.ok(Date.now() - start >= 9500, 'the late OTP comes late');
+    await choose('Normal');
+    await send();
+    await texts.nth(2).waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
 }
 
 async function shopRefuses(browser, project, typed) {
@@ -220,6 +280,7 @@ try {
     await check(`${name}: installs and starts`, async () => { project = await start(await make(name, files)); });
     if (!project) continue;
     await check(`${name}: the phone appears, an OTP arrives, "Use code" fills the box, no errors`, () => login(browser, project));
+    if (name.includes('helmet')) await check(`${name}: Twilio's own library accepts the delivery reports`, () => reportsArrive(project));
     await check(`${name}: 8 open tabs still load`, () => manyTabs(browser, project));
     if (process.env.MOCKPHONE_DEBUG) console.log(project.output);
     project.stop();
@@ -232,6 +293,7 @@ try {
         await check(`Example shop: ${typed} logs in by SMS, WhatsApp and Twilio Verify`, () => shopLogin(browser, shop, typed, shown));
       }
       await check('Example shop: 12345 is refused', () => shopRefuses(browser, shop, '12345'));
+      await check('Example shop: every problem in the menu works', () => shopProblems(browser, shop));
       shop.stop();
       await check('Example shop: a Playwright test logs in 3 times in a row by SMS, WhatsApp and Twilio Verify', () => playwright(path.join(folder, 'shop')));
     }

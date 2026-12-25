@@ -51,6 +51,34 @@ const { status } = await verify.verificationChecks.create({ to: '+919876543210',
 
 It follows [Twilio's rules](https://www.twilio.com/docs/verify/api): a code works once and for 10 minutes, sending again keeps the same code, and the 6th wrong try is refused.
 
+## Test a problem
+
+In real life an OTP can come late, or never. Choose a problem in the **Test a problem** menu on the phone. It works for one phone number, so send one OTP first to see the number there.
+
+| Choice | What happens on the phone |
+| --- | --- |
+| Normal | The message arrives at once |
+| OTP comes late | The message arrives after 10 seconds |
+| OTP is not delivered | The message never arrives |
+| Phone is switched off | The screen is dark, and messages never arrive, also not later |
+
+Your code gets the same answer as always, because the real service does not know about the problem yet either.
+
+### Delivery reports
+
+If your Twilio code passes a `statusCallback`, MockPhone sends the reports that Twilio would send, [signed like Twilio does](https://www.twilio.com/docs/usage/security):
+
+| Choice | Reports for SMS | Reports for WhatsApp through Twilio |
+| --- | --- | --- |
+| Normal, or late | `sent`, `delivered` | `sent`, `delivered` |
+| Not delivered | `sent`, `undelivered` with error 30008 | `sent`, `undelivered` with error 63024 |
+| Switched off | `sent`, `undelivered` with error 30003 | `sent` |
+
+With a Messaging Service, there is a `queued` report first.
+
+- **Reports go only to `localhost` or `127.0.0.1`.** For any other address MockPhone sends nothing and says so in the terminal, so a test never touches a real website.
+- The signature uses the auth token in your code. If your code uses an API key instead, start MockPhone with `TWILIO_AUTH_TOKEN` set.
+
 ## Automatic tests
 
 Automatic tests, for example with Playwright, can read the OTP too. AI coding tools can do the same.
@@ -118,7 +146,7 @@ Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to 
 
 | Service | Works | Not yet |
 | --- | --- | --- |
-| Twilio | Sending SMS and WhatsApp messages | Delivery reports, calls |
+| Twilio | Sending SMS and WhatsApp messages, delivery reports | `read` reports, reading or changing a sent message, calls |
 | Twilio Verify | Sending and checking OTPs by SMS and WhatsApp | OTPs by call and email |
 | WhatsApp Cloud API | Text and template messages | Buttons, pictures, delivery reports |
 

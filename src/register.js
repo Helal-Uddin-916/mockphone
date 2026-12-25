@@ -99,7 +99,7 @@ function showPhoneOnPages() {
 // The phone's own files come through your website's address, so normal security rules allow them.
 function bringPhoneToWebsite() {
   const { request: realRequest } = http;
-  const files = new Set(['mockphone.js', 'events', 'clear']);
+  const files = new Set(['mockphone.js', 'events', 'clear', 'problem']);
   const open = new Map(); // answers that are still open -> the server they belong to
 
   const bring = (req, res, server) => {

@@ -72,6 +72,10 @@ test("other websites cannot use the phone's files on your website's address", as
   assert.equal((await get('/__mockphone/events', { headers: { Host: 'www.myshop.in' } })).body, '<h1>Test page</h1>');
 });
 
+test('other websites cannot turn on a problem', async () => {
+  assert.equal((await get('/__mockphone/problem', { method: 'POST', headers: { Origin: 'https://other-site.example' } })).status, 403);
+});
+
 test('only the files of the phone can be reached there', async () => {
   for (const path of ['messages', 'service/api.twilio.com/x', '../service/x', '', 'mockphone.js/x']) assert.equal((await get(`/__mockphone/${path}`)).status, 403);
 });

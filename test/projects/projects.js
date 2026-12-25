@@ -75,14 +75,19 @@ export default { plugins: [react()], server: { port: Number(process.env.PORT), p
     'package.json': json({ private: true, type: 'module', scripts: { dev: 'node server.js' }, dependencies: { express: '^5.0.0', helmet: '^8.0.0 || ^9.0.0', twilio: '^6.0.0' } }),
     'public/index.html': plainPage,
     'public/page.js': plainScript,
-    'otp.js': otpCode,
+    // It also asks for delivery reports, and Twilio's own library checks their signature.
+    'otp.js': otpCode.replace("body: ", "statusCallback: 'http://localhost:' + process.env.PORT + '/reports?shop=1', body: "),
     // Stricter than normal helmet: also no styles inside the page.
     'server.js': `import express from 'express';
 import helmet from 'helmet';
+import twilio from 'twilio';
 import { checkOtp, sendOtp } from './otp.js';
 const app = express();
 app.use(helmet({ contentSecurityPolicy: { directives: { styleSrc: ["'self'"] } } }));
 app.use(express.static('public'));
+const reports = [];
+app.post('/reports', express.urlencoded({ extended: false }), twilio.webhook('no-key'), (req, res) => { reports.push(req.body.MessageStatus); res.end(); });
+app.get('/reports', (req, res) => res.json(reports));
 ${expressApi}app.listen(process.env.PORT);
 `,
   },
