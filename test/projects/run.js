@@ -268,6 +268,16 @@ async function website(browser) {
       await page.getByText('You are logged in').waitFor();
       await page.getByRole('button', { name: 'Try again' }).click();
     }
+    const left = async () => (await phone.locator('.phone').boundingBox()).x < 640;
+    assert.equal(await left(), false);
+    await phone.getByRole('button', { name: 'Move phone to the left' }).click();
+    assert.equal(await left(), true);
+    await page.reload();
+    await phone.getByRole('button', { name: 'Open virtual phone' }).click();
+    assert.equal(await left(), true, 'it stays there after a reload');
+    await phone.getByRole('button', { name: 'Move phone to the right' }).click();
+    await page.getByRole('button', { name: 'Send OTP by SMS' }).click();
+    await page.getByRole('button', { name: 'Change number' }).click();
     await phone.locator('#problem').selectOption({ label: 'OTP is not delivered' });
     await page.getByRole('button', { name: 'Send OTP by SMS' }).click();
     await phone.getByText('1 message was stopped.').waitFor();

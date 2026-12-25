@@ -188,7 +188,57 @@ Other tools can read the messages as JSON, newest first. You can leave out `to` 
 curl "http://localhost:4000/messages?to=+919876543210&app=sms"
 ```
 
+### Messages without an OTP
+
+`waitForMessage` waits for any message, like "Your order is on its way", and returns all of it:
+
+```js
+import { waitForMessage } from 'mockphone/test';
+
+const message = await waitForMessage('+919876543210', { after: start });
+expect(message.text).toContain('on its way'); // also: from, app, code, time
+```
+
+It has the same options as `waitForOtp`.
+
+## Your own SMS company
+
+You use a company that MockPhone does not know? Describe it in a file `mockphone.config.mjs`, in the folder where you start your project:
+
+```js
+export default {
+  services: [
+    {
+      host: 'api.my-sms-company.example', // calls to this address go to the phone
+      handle({ method, path, query, headers, body }, deliver) {
+        if (path !== '/send') return; // not copied: your project gets an error with status 501
+        deliver({ to: body.mobile, text: body.message, from: 'MYSHOP' });
+        return { status: 200, body: { success: true } }; // the answer that your project gets
+      },
+    },
+  ],
+};
+```
+
+Look in the documentation of your company for the path, the names of the fields and the right answer. MockPhone cannot check if they are right.
+
+- `body` is already an object if your project sends JSON or a form.
+- `deliver` puts the message on the phone. It also takes `app: 'whatsapp'`, and `code` if MockPhone finds the wrong OTP.
+- "Test a problem" and `waitForOtp` work with your company too.
+- Start MockPhone again after you change the file.
+
+## Check your SMS
+
+The phone tells you two things that you normally see only later:
+
+- **Is it more than one SMS?** A normal SMS has 160 characters. One special character, like `₹` or an emoji, makes it [only 70](https://www.twilio.com/docs/glossary/what-sms-character-limit). A longer text counts as 2 or more SMS, and costs more. The phone shows how many, and which character is the reason.
+- **Can a phone fill in the OTP safely?** Then the last line of the SMS must be like `@example.com #123456`, with [these rules](https://wicg.github.io/sms-one-time-codes/). The phone says if the line is wrong.
+
+It checks only an SMS whose real text it knows: Twilio messages and your own SMS company. The autofill line is checked in every SMS.
+
 ## Good to know
+
+- **The phone covers something?** Click the arrows at the top of the phone to move it to the other side.
 
 - **Any 10-digit number works**, real or not, with or without +91. It is always an Indian number.
 - **Other countries work too.** Write the `+` and the country code, like `+15558675310`, with 8 to 15 digits in total. WhatsApp numbers also work without the `+`, but then the terminal reminds you to add it.
@@ -227,7 +277,8 @@ If your project calls something that isn't copied yet, MockPhone returns an erro
 
 **What does not work:**
 
-- **Other SMS companies, email OTPs and phone calls.** MockPhone does not see them, so they are really sent.
+- **Email OTPs and phone calls.** MockPhone does not see them, so they are really sent.
+- **Other SMS companies**, until you [describe them](#your-own-sms-company). Without that, their messages are really sent.
 - **Login services that send the OTP for you**, like Supabase, Firebase, Clerk and Auth0. The message usually leaves from their servers and not from your code, so MockPhone does not see it and it is really sent.
 - **Projects that are not Node.js**, like Python, PHP or Bun, and code that runs in an Edge runtime.
 - **Some ways of calling.** `fetch`, `node:https` and libraries that use them are caught, like `twilio` and `axios`. MockPhone cannot show messages sent with HTTP/2, the `undici` package or a Twilio region. It stops these calls with an error, so they are not really sent. Calls through a company proxy are not fully tested.

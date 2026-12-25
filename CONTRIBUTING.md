@@ -33,5 +33,7 @@ npm run dev # the example shop
 | `src/phone-server.js` | Keeps the messages and gives them to the phone |
 | `src/phone-screen.js` | The phone in the browser |
 | `src/services/` | One file for each service |
+| `src/config.js` | Reads `mockphone.config.mjs` |
+| `src/text.js` | Checks the length and the autofill line of an SMS |
 | `src/test.cjs` | `waitForOtp` for automatic tests |
 | `site/` | The website. `site/phone.js` is a copy of `src/phone-screen.js`: run `npm run site` after a change |

@@ -4,11 +4,13 @@ import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isLocal } from './pages.js';
+import { custom } from './services/custom.js';
 import { msg91 } from './services/msg91.js';
 import { fullNumber, reply } from './services/shared.js';
 import { twilioMessages } from './services/twilio-messages.js';
 import { twilioVerify } from './services/twilio-verify.js';
 import { whatsapp } from './services/whatsapp.js';
+import { autofillLine, smsParts } from './text.js';
 
 const services = new Map([['api.twilio.com', twilioMessages], ['verify.twilio.com', twilioVerify], ['graph.facebook.com', whatsapp], ['control.msg91.com', msg91], ['api.msg91.com', msg91]]);
 
@@ -60,9 +62,12 @@ function setProblem(res, body) {
   res.writeHead(204).end();
 }
 
-function arrive(message) {
-  // "code" is the OTP. A service that knows it passes it. Otherwise it is the first number with 4 to 8 digits.
-  const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), code: message.text.match(/\b\d{4,8}\b/)?.[0] ?? null, ...message };
+/** "realText" says that the phone company gets exactly this text. Then its length can be checked. */
+function arrive({ realText, ...message }) {
+  const autofill = message.app === 'sms' ? autofillLine(message.text) : null;
+  // "code" is the OTP. A service that knows it passes it. Otherwise it is in the autofill line, or it is the first number with 4 to 8 digits.
+  const code = autofill?.code ?? message.text.match(/\b\d{4,8}\b/)?.[0] ?? null;
+  const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), code, ...(realText && message.app === 'sms' && smsParts(message.text)), ...(autofill && { autofill }), ...message };
   messages.push(saved);
   if (messages.length > 200) messages.shift();
   tell({ add: saved });
@@ -132,8 +137,9 @@ const inUse = (port) => new Promise((resolve) => {
   socket.once('error', () => resolve(false));
 });
 
-/** Starts on the wanted port, or on the next free one. */
-export async function startPhone(port) {
+/** Starts on the wanted port, or on the next free one. "own" are the services from the config file. */
+export async function startPhone(port, own = []) {
+  for (const service of own) services.set(service.host, custom(service));
   const server = http.createServer((req, res) => handle(req, res).catch((error) => {
     console.error('  MockPhone error:', error.message);
     if (!res.headersSent) reply(res, 500, { message: error.message });

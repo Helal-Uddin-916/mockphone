@@ -1,5 +1,6 @@
 // Twilio messages: client.messages.create(...)
 import { fullNumber, notYet, randomId, remindCountryCode, reply, twilioError } from './shared.js';
+import { smsParts } from '../text.js';
 import { isAddress, sendReports } from './twilio-reports.js';
 
 export function twilioMessages(req, res, path, body, deliver) {
@@ -18,15 +19,16 @@ export function twilioMessages(req, res, path, body, deliver) {
 
   remindCountryCode(to);
   const app = to.startsWith('whatsapp:') ? 'whatsapp' : 'sms';
-  const outcome = deliver({ app, to: fullNumber(to), from: from.replace('whatsapp:', ''), text });
+  const outcome = deliver({ app, to: fullNumber(to), from: from.replace('whatsapp:', ''), text, realText: true });
   const sid = randomId('SM');
   const now = new Date().toUTCString().replace('GMT', '+0000');
   // With a Messaging Service, Twilio first says "accepted", because it still has to choose the sender.
+  // Then the number of parts is not known yet either: https://www.twilio.com/docs/messaging/api/message-resource
   const viaService = form.has('MessagingServiceSid');
   reply(res, 201, {
     account_sid: account, api_version: '2010-04-01', body: text, date_created: now, date_sent: null, date_updated: now,
     direction: 'outbound-api', error_code: null, error_message: null, from: form.get('From'),
-    messaging_service_sid: form.get('MessagingServiceSid'), num_media: '0', num_segments: '1', price: null, price_unit: 'USD',
+    messaging_service_sid: form.get('MessagingServiceSid'), num_media: '0', num_segments: viaService ? '0' : String(app === 'sms' ? smsParts(text).parts : 1), price: null, price_unit: 'USD',
     sid, status: viaService ? 'accepted' : 'queued', subresource_uris: { media: `/2010-04-01/Accounts/${account}/Messages/${sid}/Media.json` }, to,
     uri: `/2010-04-01/Accounts/${account}/Messages/${sid}.json`,
   });

@@ -121,7 +121,7 @@ test('the port can also come from MOCKPHONE_PORT, and require works too', async 
 test('if no OTP comes, the error says what to check', async () => {
   const to = newNumber();
   const fail = (options, number = to) => waitForOtp(number, { port, timeout: 200, ...options }).then(() => assert.fail('it must fail'), (error) => error.message);
-  assert.match(await fail(), /No new OTP came to \+91\d+ in 0\.2 seconds[^]*Did your test really send the OTP/);
+  assert.match(await fail(), /No new OTP came to \+91\d+ in 0\.2 seconds[^]*Did your test really send the message/);
   await sms(to, 'Your OTP is 111111');
   await pause(5);
   assert.match(await fail(), /came 0\.\d seconds before you started waiting[^]*after: start/);

@@ -28,8 +28,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 .page { position: static; margin: 24px auto; animation: none; }
 .top { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 4px 20px; font-size: 13px; font-weight: 600; }
 .label { margin: 0; padding: 5px 16px; background: var(--bubble); color: var(--ink); font-size: 12px; text-align: center; }
-.close { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; }
-.close:hover { background: var(--bubble); }
+.left .open, .left .phone:not(.page) { right: auto; left: 20px; }
+.move, .close { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; }
+.move { margin-left: auto; }
+.move:hover, .close:hover { background: var(--bubble); }
 .who { padding: 8px 16px; }
 .who label { display: block; font-size: 12px; color: var(--soft); }
 .who select { width: 100%; padding: 2px 0; font-size: 17px; font-weight: 600; background: var(--screen); }
@@ -46,6 +48,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 .text { background: var(--bubble); border-radius: 4px 16px 16px 16px; padding: 10px 12px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .whatsapp .text { background: var(--card); }
 .time { font-size: 11px; color: var(--soft); margin: 4px 0 0 4px; }
+.hint { font-size: 11px; color: var(--soft); margin: 2px 0 0 4px; }
+.hint.bad { color: var(--ink); font-weight: 600; }
 .use { margin-top: 8px; padding: 7px 14px; border: 1px solid currentColor; border-radius: 18px; color: var(--sms); font-weight: 600; }
 .whatsapp .use { color: var(--wa); }
 .list.off { background: #0c0e13; }
@@ -61,7 +65,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
   <span class="count" hidden></span>
 </button>
 <section class="phone" aria-label="Virtual phone" hidden>
-  <div class="top"><span class="clock"></span><button class="close" type="button" aria-label="Close virtual phone"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
+  <div class="top"><span class="clock"></span><button class="move" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h12M5 5L2 8l3 3M11 5l3 3-3 3"/></svg></button><button class="close" type="button" aria-label="Close virtual phone"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
   <p class="label">Virtual phone: no real messages are sent</p>
   <div class="who"><label for="number">This phone's number</label><select id="number"></select></div>
   <div class="problem"><label for="problem">Test a problem</label><select id="problem"><option value="">Normal</option><option value="late">OTP comes late</option><option value="lost">OTP is not delivered</option><option value="off">Phone is switched off</option></select></div>
@@ -139,6 +143,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     part('p', 'from', message.from);
     part('p', 'text', message.text);
     part('p', 'time', clock(message.time));
+    // Only an SMS whose real text is known has "parts".
+    if (message.parts > 1) part('p', 'hint', `Counts as ${message.parts} SMS${message.because ? `, because of “${message.because}”` : ', because it is long'}`);
+    if (message.autofill?.wrong) part('p', 'hint bad', 'Phones cannot read the autofill line. The last line must be like: @example.com #123456');
+    else if (message.autofill) part('p', 'hint', `The autofill line is right, for ${message.autofill.host}`);
     const { code } = message;
     if (code) {
       const button = part('button', 'use', `Use code ${code}`);
@@ -169,6 +177,24 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     return true;
   }
 
+  // Your choice stays, also after a reload. Some browsers do not allow saving, then it is only for this page.
+  const place = document.createElement('div');
+  place.append(...root.children);
+  root.append(place);
+  function moveTo(side) {
+    place.className = side;
+    const label = `Move phone to the ${side === 'left' ? 'right' : 'left'}`;
+    $('.move').setAttribute('aria-label', label);
+    $('.move').title = label;
+  }
+  let side = 'right';
+  try { side = localStorage.getItem('mockphone-side') === 'left' ? 'left' : 'right'; } catch { /* not allowed */ }
+  moveTo(side);
+  $('.move').onclick = () => {
+    side = side === 'left' ? 'right' : 'left';
+    moveTo(side);
+    try { localStorage.setItem('mockphone-side', side); } catch { /* not allowed */ }
+  };
   $('.open').onclick = () => show(true);
   $('.close').onclick = () => show(false);
   $('#number').onchange = (event) => { number = event.target.value; draw(); };
@@ -214,7 +240,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 
   if (ownPage) {
     phone.classList.add('page');
-    $('.close').hidden = true;
+    $('.close').hidden = $('.move').hidden = true;
     show(true);
   } else {
     draw();

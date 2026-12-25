@@ -11,7 +11,8 @@ import { isFromThisComputer, isLocal, rulesAllowPhone } from './pages.js';
 import { HOSTS, sendsMessages } from './services/hosts.js';
 
 const port = Number(process.env.MOCKPHONE_PORT);
-const SERVICES = new Set(HOSTS);
+const own = (process.env.MOCKPHONE_HOSTS ?? '').split(',').filter(Boolean); // from mockphone.config.mjs
+const SERVICES = new Set([...HOSTS, ...own]);
 const PHONE_PATH = '/__mockphone/';
 
 if (port && process.env.NODE_ENV !== 'production') {
@@ -25,22 +26,25 @@ if (port && process.env.NODE_ENV !== 'production') {
 function catchMessages() {
   const phonePath = (host, path) => `/service/${host}${path}`;
 
-  const realRequest = https.request;
-  https.request = function request(...args) {
-    const [first, second] = args;
-    const url = typeof first === 'string' ? new URL(first) : first instanceof URL ? first : null;
-    const options = url ? (typeof second === 'object' ? second : {}) : first;
-    const host = url?.hostname ?? options?.hostname ?? options?.host;
-    if (!SERVICES.has(host)) return realRequest.apply(this, args);
-    const path = url ? url.pathname + url.search : (options.path ?? '/');
-    const onResponse = args.find((arg) => typeof arg === 'function');
-    return http.request({ method: options.method, headers: { ...options.headers, host: `127.0.0.1:${port}` }, hostname: '127.0.0.1', port, path: phonePath(host, path) }, onResponse);
-  };
-  https.get = (...args) => {
-    const request = https.request(...args);
-    request.end();
-    return request;
-  };
+  const toPhone = http.request;
+  for (const module of [http, https]) {
+    const realRequest = module.request;
+    module.request = function request(...args) {
+      const [first, second] = args;
+      const url = typeof first === 'string' ? new URL(first) : first instanceof URL ? first : null;
+      const options = url ? (typeof second === 'object' ? second : {}) : first;
+      const host = url?.hostname ?? options?.hostname ?? options?.host;
+      if (!SERVICES.has(host)) return realRequest.apply(this, args);
+      const path = url ? url.pathname + url.search : (options.path ?? '/');
+      const onResponse = args.find((arg) => typeof arg === 'function');
+      return toPhone({ method: options.method, headers: { ...options.headers, host: `127.0.0.1:${port}` }, hostname: '127.0.0.1', port, path: phonePath(host, path) }, onResponse);
+    };
+    module.get = (...args) => {
+      const request = module.request(...args);
+      request.end();
+      return request;
+    };
+  }
 
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
@@ -53,17 +57,20 @@ function catchMessages() {
 
 // Some libraries do not use fetch or node:https, like undici, or HTTP/2. Every one of them opens its connection here.
 function stopMissedCalls() {
-  const realConnect = tls.connect;
-  tls.connect = function connect(...args) {
-    const options = args.find((arg) => arg && typeof arg === 'object');
-    const host = [options?.servername, options?.host, args.find((arg) => typeof arg === 'string')].find(sendsMessages);
-    if (!host) return realConnect.apply(this, args);
-    const why = `MockPhone stopped a call to ${host}, so no real message is sent. It cannot show this message, because the call was not made with fetch or node:https${HOSTS.includes(host) ? '' : ', or it goes to another region'}.`;
-    console.error(`  ${why}`);
-    const socket = new net.Socket();
-    process.nextTick(() => socket.destroy(Object.assign(new Error(why), { code: 'MOCKPHONE_STOPPED' })));
-    return socket;
-  };
+  const isService = (host) => sendsMessages(host, own);
+  for (const [module, name] of [[tls, 'connect'], [net, 'connect'], [net, 'createConnection']]) {
+    const realConnect = module[name];
+    module[name] = function connect(...args) {
+      const options = args.find((arg) => arg && typeof arg === 'object');
+      const host = [options?.servername, options?.host, args.find((arg) => typeof arg === 'string')].find(isService);
+      if (!host) return realConnect.apply(this, args);
+      const why = `MockPhone stopped a call to ${host}, so no real message is sent. It cannot show this message, because the call was not made with fetch, node:http or node:https${SERVICES.has(host) ? '' : ', or it goes to another region'}.`;
+      console.error(`  ${why}`);
+      const socket = new net.Socket();
+      process.nextTick(() => socket.destroy(Object.assign(new Error(why), { code: 'MOCKPHONE_STOPPED' })));
+      return socket;
+    };
+  }
 }
 
 /** Reads and changes headers in all three forms that writeHead takes: an object, [name, value, ...] or [[name, value], ...]. */
