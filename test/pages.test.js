@@ -73,7 +73,7 @@ test("other websites cannot use the phone's files on your website's address", as
 });
 
 test('only the files of the phone can be reached there', async () => {
-  for (const path of ['service/api.twilio.com/x', '../service/x', '', 'mockphone.js/x']) assert.equal((await get(`/__mockphone/${path}`)).status, 403);
+  for (const path of ['messages', 'service/api.twilio.com/x', '../service/x', '', 'mockphone.js/x']) assert.equal((await get(`/__mockphone/${path}`)).status, 403);
 });
 
 const wifi = Object.values(os.networkInterfaces()).flat().find((item) => item.family === 'IPv4' && !item.internal)?.address;

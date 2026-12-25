@@ -39,10 +39,16 @@ const freePort = () => new Promise((resolve) => {
   });
 });
 
+/** With the guard, and without settings of this computer that could send a call somewhere else. */
+function safeEnv(more) {
+  const env = { ...process.env, ...more, NODE_OPTIONS: `--import=${guard}`, NEXT_TELEMETRY_DISABLED: '1' };
+  for (const name of Object.keys(env)) if (/^((https?|all)_proxy|node_env)$/i.test(name)) delete env[name];
+  return env;
+}
+
 async function start(cwd) {
   const [port, apiPort, phonePort] = [await freePort(), await freePort(), await freePort()];
-  const env = { ...process.env, PORT: port, API_PORT: apiPort, MOCKPHONE_PORT: phonePort, NODE_OPTIONS: `--import=${guard}`, NEXT_TELEMETRY_DISABLED: '1' };
-  for (const name of Object.keys(env)) if (/^((https?|all)_proxy|node_env)$/i.test(name)) delete env[name];
+  const env = safeEnv({ PORT: port, API_PORT: apiPort, MOCKPHONE_PORT: phonePort });
   const child = spawn(process.execPath, [cli, 'npm', 'run', 'dev'], { cwd, env, detached: !windows });
   const project = { url: `http://localhost:${port}`, output: '' };
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => { project.output += data; });
@@ -160,6 +166,27 @@ async function shopLogin(browser, project, typed, shown) {
   }
 }
 
+/** Runs the real Playwright three times in a row. MockPhone is installed like a developer gets it: as a package. */
+async function playwright(cwd) {
+  const repo = fileURLToPath(new URL('../..', import.meta.url));
+  const pack = spawnSync('npm', ['pack', '--silent', '--pack-destination', folder], { cwd: repo, shell: windows, encoding: 'utf8' });
+  if (pack.status !== 0) throw new Error(`npm pack failed:\n${pack.stderr}`);
+  const about = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  about.devDependencies = { '@playwright/test': '^1.60.0', mockphone: `file:${path.join(folder, pack.stdout.trim())}` };
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(about));
+  for (const file of ['login.spec.js', 'playwright.config.js']) await cp(fileURLToPath(new URL(`./playwright/${file}`, import.meta.url)), path.join(cwd, file));
+  install(cwd);
+  const env = safeEnv({ PORT: await freePort(), MOCKPHONE_PORT: await freePort() });
+  const run = spawn('npx', ['playwright', 'test', '--repeat-each=3', '--trace', 'off'], { cwd, env, shell: windows });
+  let output = '';
+  for (const stream of [run.stdout, run.stderr]) stream.on('data', (data) => { output += data; });
+  const code = await new Promise((resolve) => { run.on('close', resolve); });
+  assert.equal(code, 0, output);
+  assert.match(output, /9 passed/);
+  assert.doesNotMatch(output, /STOPPED: a real call/);
+  if (process.env.MOCKPHONE_DEBUG) console.log(output);
+}
+
 async function shopRefuses(browser, project, typed) {
   const page = await browser.newPage();
   page.setDefaultTimeout(10_000);
@@ -206,6 +233,7 @@ try {
       }
       await check('Example shop: 12345 is refused', () => shopRefuses(browser, shop, '12345'));
       shop.stop();
+      await check('Example shop: a Playwright test logs in 3 times in a row by SMS, WhatsApp and Twilio Verify', () => playwright(path.join(folder, 'shop')));
     }
   }
 } finally {

@@ -4,7 +4,7 @@ import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isLocal } from './pages.js';
-import { reply } from './services/shared.js';
+import { fullNumber, reply } from './services/shared.js';
 import { twilioMessages } from './services/twilio-messages.js';
 import { twilioVerify } from './services/twilio-verify.js';
 import { whatsapp } from './services/whatsapp.js';
@@ -15,7 +15,8 @@ const messages = [];
 const screens = new Set();
 
 function deliver(message) {
-  const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), ...message };
+  // "code" is the OTP in the text: the first number with 4 to 8 digits.
+  const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), code: message.text.match(/\b\d{4,8}\b/)?.[0] ?? null, ...message };
   messages.push(saved);
   if (messages.length > 200) messages.shift();
   for (const screen of screens) screen.write(`data: ${JSON.stringify({ add: saved })}\n\n`);
@@ -24,9 +25,21 @@ function deliver(message) {
 
 const page = '<!doctype html><html lang="en" data-mockphone="page"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MockPhone</title><body><script src="/mockphone.js"></script></body></html>';
 
+/** For automatic tests: the messages as JSON, newest first. Example: /messages?to=+919876543210&app=sms */
+function list(req, res, search) {
+  // A + in an address means a space, so "to=+91..." arrives here as " 91...".
+  const typed = search.get('to')?.replace(/^ /, '+');
+  const to = typed && fullNumber(typed, { plusOptional: true });
+  const app = search.get('app');
+  if (typed !== undefined && !to) return reply(res, 400, { message: `"${typed}" is not a phone number. Write it like +919876543210.` });
+  if (app && !['sms', 'whatsapp'].includes(app)) return reply(res, 400, { message: `"${app}" is not an app of this phone. Use sms or whatsapp.` });
+  res.setHeader('Cache-Control', 'no-store');
+  reply(res, 200, messages.filter((message) => (!to || message.to === to) && (!app || message.app === app)).reverse());
+}
+
 async function handle(req, res) {
   if (!isLocal(req.headers.host)) return reply(res, 403, { message: 'MockPhone only works on this computer.' });
-  const { pathname } = new URL(req.url, 'http://localhost');
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   let body = '';
   for await (const chunk of req) body += chunk;
 
@@ -36,6 +49,7 @@ async function handle(req, res) {
 
   // Only pages opened on this computer may read the messages.
   const origin = req.headers.origin;
+  if (req.headers['sec-fetch-site'] === 'cross-site' && pathname !== '/') return reply(res, 403, { message: 'Not allowed.' });
   if (origin) {
     if (!isLocal(origin.replace(/^https?:\/\//, ''))) return reply(res, 403, { message: 'Not allowed.' });
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -45,6 +59,7 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(await readFile(new URL('./phone-screen.js', import.meta.url)));
   }
+  if (pathname === '/messages' && req.method === 'GET') return list(req, res, searchParams);
   if (pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write(`data: ${JSON.stringify({ all: messages })}\n\n`);

@@ -51,6 +51,49 @@ const { status } = await verify.verificationChecks.create({ to: '+919876543210',
 
 It follows [Twilio's rules](https://www.twilio.com/docs/verify/api): a code works once and for 10 minutes, sending again keeps the same code, and the 6th wrong try is refused.
 
+## Automatic tests
+
+Automatic tests, for example with Playwright, can read the OTP too. AI coding tools can do the same.
+
+```js
+import { expect, test } from '@playwright/test';
+import { waitForOtp } from 'mockphone/test';
+
+test('log in', async ({ page }) => {
+  await page.goto('http://localhost:3000');
+  await page.getByLabel('Mobile number').fill('98765 43210');
+
+  const start = Date.now(); // before the click
+  await page.getByRole('button', { name: 'Send OTP by SMS' }).click();
+  const otp = await waitForOtp('+919876543210', { after: start });
+
+  await page.getByLabel('6-digit OTP').fill(otp);
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByText('You are logged in')).toBeVisible();
+});
+```
+
+Start your project with MockPhone first, or let Playwright do it with [`webServer`](https://playwright.dev/docs/test-webserver): `command: 'npx mockphone npm run dev'`.
+
+**Save the time before the click.** An OTP can arrive faster than your next line of code. With `after`, your test finds it, and never picks up an older one. Without `after`, `waitForOtp` only returns an OTP that comes after the call.
+
+| Option | What it does | Normal value |
+| --- | --- | --- |
+| `after` | Only OTPs that came after this time | The moment of the call |
+| `app` | Only `'sms'` or only `'whatsapp'` | Both |
+| `timeout` | How long to wait, in milliseconds | `10000` |
+| `port` | The port of MockPhone | `MOCKPHONE_PORT`, or `4000` |
+
+If no OTP comes, the error tells you what to check.
+
+If several tests run at the same time, give each one its own phone number.
+
+Other tools can read the messages as JSON, newest first. You can leave out `to` and `app`:
+
+```sh
+curl "http://localhost:4000/messages?to=+919876543210&app=sms"
+```
+
 ## Good to know
 
 - **Any 10-digit number works**, real or not, with or without +91. It is always an Indian number.

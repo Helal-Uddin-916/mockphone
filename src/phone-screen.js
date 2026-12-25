@@ -122,7 +122,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     part('p', 'from', message.from);
     part('p', 'text', message.text);
     part('p', 'time', clock(message.time));
-    const code = message.text.match(/\b\d{4,8}\b/)?.[0];
+    const { code } = message;
     if (code) {
       const button = part('button', 'use', `Use code ${code}`);
       button.type = 'button';
