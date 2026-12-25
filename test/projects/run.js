@@ -153,13 +153,13 @@ async function makeShop() {
   return cwd;
 }
 
-/** Logs in to the shop with one number, in all three ways, and checks how the phone shows the number. */
+/** Logs in to the shop with one number, in all four ways, and checks how the phone shows the number. */
 async function shopLogin(browser, project, typed, shown) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   context.setDefaultTimeout(10_000);
   try {
     const page = await context.newPage();
-    for (const app of ['sms', 'whatsapp', 'verify']) {
+    for (const app of ['sms', 'whatsapp', 'verify', 'msg91']) {
       await page.goto(project.url);
       await page.fill('#mobile', typed);
       await page.click(`button[value="${app}"]`);
@@ -192,7 +192,7 @@ async function playwright(cwd) {
   for (const stream of [run.stdout, run.stderr]) stream.on('data', (data) => { output += data; });
   const code = await new Promise((resolve) => { run.on('close', resolve); });
   assert.equal(code, 0, output);
-  assert.match(output, /9 passed/);
+  assert.match(output, /12 passed/);
   assert.doesNotMatch(output, /STOPPED: a real call/);
   if (process.env.MOCKPHONE_DEBUG) console.log(output);
 }
@@ -290,12 +290,12 @@ try {
     await check('Example shop: installs and starts', async () => { shop = await start(await makeShop()); });
     if (shop) {
       for (const [typed, shown] of [['98765 43210', '98765 43210'], ['+1 555 867 5310', '+1 5558675310'], ['+44 7400 123456', '+44 7400123456'], ['+971 50 123 4567', '+971 501234567']]) {
-        await check(`Example shop: ${typed} logs in by SMS, WhatsApp and Twilio Verify`, () => shopLogin(browser, shop, typed, shown));
+        await check(`Example shop: ${typed} logs in by SMS, WhatsApp, Twilio Verify and MSG91`, () => shopLogin(browser, shop, typed, shown));
       }
       await check('Example shop: 12345 is refused', () => shopRefuses(browser, shop, '12345'));
       await check('Example shop: every problem in the menu works', () => shopProblems(browser, shop));
       shop.stop();
-      await check('Example shop: a Playwright test logs in 3 times in a row by SMS, WhatsApp and Twilio Verify', () => playwright(path.join(folder, 'shop')));
+      await check('Example shop: a Playwright test logs in 3 times in a row by SMS, WhatsApp, Twilio Verify and MSG91', () => playwright(path.join(folder, 'shop')));
     }
   }
 } finally {

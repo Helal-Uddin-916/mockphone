@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { waitForOtp } from 'mockphone/test';
 
-const ways = { SMS: ['Send OTP by SMS', 'sms'], WhatsApp: ['Send OTP on WhatsApp', 'whatsapp'], 'Twilio Verify': ['Send with Twilio Verify', 'sms'] };
+const ways = { SMS: ['Send OTP by SMS', 'sms'], WhatsApp: ['Send OTP on WhatsApp', 'whatsapp'], 'Twilio Verify': ['Send with Twilio Verify', 'sms'], MSG91: ['Send with MSG91', 'sms'] };
 
 for (const [name, [button, app]] of Object.entries(ways)) {
   test(`log in with ${name}`, async ({ page }) => {

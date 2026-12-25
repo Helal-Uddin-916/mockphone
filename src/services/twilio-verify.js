@@ -61,7 +61,7 @@ function send(req, res, service, form, deliver) {
   remindCountryCode(to);
   const name = form.get('CustomFriendlyName');
   const text = channel === 'sms' ? `Your ${name ? `${name} ` : ''}verification code is: ${one.code}` : `${one.code} is your verification code.`;
-  deliver({ app: channel, to: fullNumber(to), from: 'Twilio Verify', text });
+  deliver({ app: channel, to: fullNumber(to), from: 'Twilio Verify', text, code: one.code });
   reply(res, 201, describe(one));
 }
 

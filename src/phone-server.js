@@ -4,12 +4,13 @@ import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isLocal } from './pages.js';
+import { msg91 } from './services/msg91.js';
 import { fullNumber, reply } from './services/shared.js';
 import { twilioMessages } from './services/twilio-messages.js';
 import { twilioVerify } from './services/twilio-verify.js';
 import { whatsapp } from './services/whatsapp.js';
 
-const services = new Map([['api.twilio.com', twilioMessages], ['verify.twilio.com', twilioVerify], ['graph.facebook.com', whatsapp]]);
+const services = new Map([['api.twilio.com', twilioMessages], ['verify.twilio.com', twilioVerify], ['graph.facebook.com', whatsapp], ['control.msg91.com', msg91], ['api.msg91.com', msg91]]);
 
 const messages = [];
 const screens = new Set();
@@ -60,7 +61,7 @@ function setProblem(res, body) {
 }
 
 function arrive(message) {
-  // "code" is the OTP in the text: the first number with 4 to 8 digits.
+  // "code" is the OTP. A service that knows it passes it. Otherwise it is the first number with 4 to 8 digits.
   const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), code: message.text.match(/\b\d{4,8}\b/)?.[0] ?? null, ...message };
   messages.push(saved);
   if (messages.length > 200) messages.shift();

@@ -28,6 +28,17 @@ async function sendWhatsApp(mobile, otp) {
   if (!response.ok) throw Object.assign(new Error('WhatsApp message failed'), { code: (await response.json()).error?.code });
 }
 
+// MSG91 also makes the OTP and checks it. Its numbers have the country code, but no +.
+const msg91 = async (method, path, options) => {
+  const response = await fetch(`https://control.msg91.com/api/v5/${path}?${new URLSearchParams(options)}`, { method, headers: { authkey: process.env.MSG91_AUTHKEY ?? 'no-key-yet', 'Content-Type': 'application/json' } });
+  return response.json(); // a mistake also has status 200, so look at "type"
+};
+
+async function sendMsg91(mobile) {
+  const { type, message } = await msg91('POST', 'otp', { template_id: process.env.MSG91_TEMPLATE_ID ?? 'no-template-yet', mobile: mobile.replace('+', ''), otp_length: 6 });
+  if (type !== 'success') throw Object.assign(new Error(message), { code: /number/.test(message) ? 'wrong-number' : 'msg91' });
+}
+
 const app = express();
 app.use(express.json());
 app.use(express.static(new URL('./public', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1').replaceAll('%20', ' ')));
@@ -38,17 +49,18 @@ const clean = (mobile) => String(mobile ?? '').replace(/[\s()-]/g, '').replace(/
 
 app.post('/send-otp', async (req, res) => {
   const mobile = clean(req.body.mobile);
-  const useVerify = req.body.app === 'verify';
+  const service = req.body.app;
   const otp = String(randomInt(100000, 1000000));
   try {
-    if (useVerify) await verify.verifications.create({ to: mobile, channel: 'sms' });
-    else await (req.body.app === 'whatsapp' ? sendWhatsApp : sendSms)(mobile, otp);
+    if (service === 'msg91') await sendMsg91(mobile);
+    else if (service === 'verify') await verify.verifications.create({ to: mobile, channel: 'sms' });
+    else await (service === 'whatsapp' ? sendWhatsApp : sendSms)(mobile, otp);
   } catch (error) {
     if ([60202, 60203].includes(error.code)) return res.status(429).json({ message: 'Too many tries. Wait 10 minutes.' });
-    const wrongNumber = [21211, 21604, 60200, 131009].includes(error.code);
+    const wrongNumber = [21211, 21604, 60200, 131009, 'wrong-number'].includes(error.code);
     return res.status(wrongNumber ? 400 : 502).json({ message: wrongNumber ? 'Enter 10 digits, or a number with + and the country code.' : 'The OTP could not be sent. Try again.' });
   }
-  waiting.set(mobile, { otp, useVerify, until: Date.now() + 5 * 60_000, tries: 0 });
+  waiting.set(mobile, { otp, service, until: Date.now() + 5 * 60_000, tries: 0 });
   res.json({ mobile });
 });
 
@@ -63,10 +75,19 @@ async function checkWithVerify(mobile, otp) {
   }
 }
 
+/** Asks MSG91 if the OTP is right. Returns a message if it is not. */
+async function checkWithMsg91(mobile, otp) {
+  const { type, message } = await msg91('GET', 'otp/verify', { otp, mobile: mobile.replace('+', '') });
+  if (type === 'success') return null;
+  return message === 'OTP expired' ? 'This OTP is no longer valid. Send a new one.' : 'Wrong OTP. Check the phone and try again.';
+}
+const checks = { verify: checkWithVerify, msg91: checkWithMsg91 };
+
 app.post('/login', async (req, res) => {
   const mobile = clean(req.body.mobile);
-  if (waiting.get(mobile)?.useVerify) {
-    const problem = await checkWithVerify(mobile, String(req.body.otp).trim());
+  const check = checks[waiting.get(mobile)?.service];
+  if (check) {
+    const problem = await check(mobile, String(req.body.otp).trim());
     if (problem) return res.status(400).json({ message: problem });
     waiting.delete(mobile);
     return res.json({ mobile });

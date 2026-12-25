@@ -6,7 +6,7 @@ Your website sends an SMS or a WhatsApp message with its normal code. MockPhone 
 
 ![A login page with the virtual phone in the corner, showing an OTP](docs/phone.png)
 
-> This is an early version. It works with Node.js projects that use Twilio or the WhatsApp Cloud API.
+> This is an early version. It works with Node.js projects that use Twilio, MSG91 or the WhatsApp Cloud API.
 
 ## Install
 
@@ -50,6 +50,28 @@ const { status } = await verify.verificationChecks.create({ to: '+919876543210',
 ```
 
 It follows [Twilio's rules](https://www.twilio.com/docs/verify/api): a code works once and for 10 minutes, sending again keeps the same code, and the 6th wrong try is refused.
+
+### MSG91
+
+MSG91 works too, for example its OTP service:
+
+```js
+const headers = { authkey: process.env.MSG91_AUTHKEY };
+const otpUrl = 'https://control.msg91.com/api/v5/otp';
+
+await fetch(`${otpUrl}?template_id=${templateId}&mobile=919876543210`, { method: 'POST', headers });
+
+const answer = await fetch(`${otpUrl}/verify?otp=${otp}&mobile=919876543210`, { headers });
+const { type } = await answer.json(); // 'success' or 'error'
+```
+
+It follows [MSG91's rules](https://docs.msg91.com/otp), and they are not the same as Twilio's:
+
+- The OTP has 4 digits and works for 15 minutes, unless you set `otp_length` or `otp_expiry`.
+- "Send again" sends the same OTP, at most 2 times.
+- A wrong or old OTP still has status 200. Look at `type`, not at the status.
+
+The text of your templates is in your MSG91 account, so the phone cannot show it. It shows a simple text with the OTP and your values.
 
 ## Test a problem
 
@@ -148,6 +170,7 @@ Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to 
 | --- | --- | --- |
 | Twilio | Sending SMS and WhatsApp messages, delivery reports | `read` reports, reading or changing a sent message, calls |
 | Twilio Verify | Sending and checking OTPs by SMS and WhatsApp | OTPs by call and email |
+| MSG91 | OTP: send, check and send again by SMS. Flow SMS | OTPs by voice call, SMS for a later time, the OTP widget, WhatsApp, email |
 | WhatsApp Cloud API | Text and template messages | Buttons, pictures, delivery reports |
 
 If your project calls something that isn't copied yet, MockPhone returns an error that says so.
