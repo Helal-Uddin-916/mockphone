@@ -1,7 +1,7 @@
 // Twilio Verify: Twilio makes the OTP, sends it and checks it. Your code never sees the OTP.
 // The rules below follow Twilio's documentation: https://www.twilio.com/docs/verify/api
 import { randomInt } from 'node:crypto';
-import { notYet, randomId, remindCountryCode, reply, tenDigits, twilioError } from './shared.js';
+import { fullNumber, notYet, randomId, remindCountryCode, reply, twilioError } from './shared.js';
 
 const LIFETIME = 10 * 60_000; // a code works for 10 minutes
 const MAX_SENDS = 5;
@@ -11,7 +11,7 @@ const all = new Map(); // verification SID -> verification
 const pending = new Map(); // Verify service + phone number -> the verification that is waiting for its code
 
 const day = (time) => new Date(time).toISOString().replace(/\.\d+Z$/, 'Z');
-const keyOf = (service, to) => `${service} ${tenDigits(to)}`;
+const keyOf = (service, to) => `${service} ${fullNumber(to)}`;
 
 function forgetOld() {
   for (const [sid, one] of all) {
@@ -36,7 +36,7 @@ const describe = (one) => ({
 
 function send(req, res, service, form, deliver) {
   const [to, channel, customCode] = [form.get('To'), form.get('Channel'), form.get('CustomCode')];
-  if (!tenDigits(to)) return twilioError(res, 400, 60200, `Invalid parameter \`To\`: ${to}`);
+  if (!fullNumber(to)) return twilioError(res, 400, 60200, `Invalid parameter \`To\`: ${to}`);
   if (['call', 'email', 'sna', 'auto'].includes(channel)) return notYet(req, res, `Twilio Verify channel "${channel}"`);
   if (!['sms', 'whatsapp'].includes(channel)) return twilioError(res, 400, 60200, `Invalid parameter \`Channel\`: ${channel}`);
   if (customCode !== null && !/^.{4,10}$/.test(customCode)) return twilioError(res, 400, 60200, 'Invalid parameter `CustomCode`');
@@ -61,7 +61,7 @@ function send(req, res, service, form, deliver) {
   remindCountryCode(to);
   const name = form.get('CustomFriendlyName');
   const text = channel === 'sms' ? `Your ${name ? `${name} ` : ''}verification code is: ${one.code}` : `${one.code} is your verification code.`;
-  deliver({ app: channel, to: tenDigits(to), from: 'Twilio Verify', text });
+  deliver({ app: channel, to: fullNumber(to), from: 'Twilio Verify', text });
   reply(res, 201, describe(one));
 }
 

@@ -16,6 +16,7 @@ p { margin: 0 0 24px; color: var(--soft); }
 label { display: block; font-weight: 600; margin-bottom: 6px; }
 input { width: 100%; font: inherit; font-size: 20px; color: inherit; background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; }
 input:focus-visible, button:focus-visible { outline: 3px solid color-mix(in srgb, var(--main) 45%, transparent); outline-offset: 2px; }
+.help { color: var(--soft); font-size: 15px; margin-top: 6px; }
 .error { color: var(--bad); min-height: 26px; margin: 6px 0 12px; }
 button { font: inherit; font-weight: 600; border-radius: 10px; padding: 12px 20px; border: 1.5px solid var(--main); background: var(--main); color: var(--on-main); cursor: pointer; }
 button.quiet { background: none; color: var(--main); }
@@ -30,7 +31,8 @@ button.quiet { background: none; color: var(--main); }
     <h1>Log in with your mobile number</h1>
     <p>We will send you a 6-digit OTP.</p>
     <label for="mobile">Mobile number</label>
-    <input id="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" aria-describedby="number-error">
+    <input id="mobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="98765 43210" aria-describedby="number-help number-error">
+    <div class="help" id="number-help">Outside India, start with + and the country code, like +1 555 867 5310.</div>
     <div class="error" id="number-error" role="alert"></div>
     <div class="row"><button name="app" value="sms">Send OTP by SMS</button><button class="quiet" name="app" value="whatsapp">Send OTP on WhatsApp</button><button class="quiet" name="app" value="verify">Send with Twilio Verify</button></div>
   </form>
@@ -51,7 +53,7 @@ button.quiet { background: none; color: var(--main); }
 <script>
 const $ = (id) => document.getElementById(id);
 let mobile = '';
-const spaced = (n) => `${n.slice(0, 5)} ${n.slice(5)}`;
+const spaced = (n) => n.replace(/^\+91(\d{5})(\d{5})$/, '$1 $2');
 function step(name) {
   for (const id of ['number-step', 'otp-step', 'done']) $(id).hidden = id !== name;
   $('number-error').textContent = $('otp-error').textContent = '';

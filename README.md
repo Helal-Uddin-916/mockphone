@@ -53,9 +53,11 @@ It follows [Twilio's rules](https://www.twilio.com/docs/verify/api): a code work
 
 ## Good to know
 
-- **Any 10-digit number works**, real or not, with or without +91. Every number gets its own phone.
+- **Any 10-digit number works**, real or not, with or without +91. It is always an Indian number.
+- **Other countries work too.** Write the `+` and the country code, like `+15558675310`, with 8 to 15 digits in total. WhatsApp numbers also work without the `+`, but then the terminal reminds you to add it.
+- **Every number gets its own phone.**
 - **A wrong number gets the same error** that Twilio gives, so you can test that too.
-- **Keep the +91 in your code.** MockPhone works without it, but the real Twilio needs it. The terminal reminds you.
+- **Keep the + and the country code in your code.** MockPhone also accepts Indian numbers without them, but the real Twilio needs them, and the real WhatsApp can [send to a wrong number](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers). The terminal reminds you.
 - **The phone also has its own page** at `http://localhost:4000`. If that port is busy, the terminal shows another one.
 - **Only the tab you look at is connected.** When you go back to another tab, it shows the messages it missed.
 
@@ -108,7 +110,7 @@ This starts a small shop website. Open the address it shows, usually http://loca
 npm test
 ```
 
-There is also a slow test. It makes the small projects from the list above in a temporary folder, starts them, and logs in with a real browser. It needs the internet and Google Chrome:
+There is also a slow test. It makes the small projects from the list above in a temporary folder, starts them and the example shop, and logs in with a real browser. It needs the internet and Google Chrome:
 
 ```sh
 npm run test:projects

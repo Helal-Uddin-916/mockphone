@@ -3,7 +3,7 @@
 // Only one project: npm run test:projects -- next     Another browser: MOCKPHONE_BROWSER=/path/to/chromium
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
@@ -125,6 +125,54 @@ async function manyTabs(browser, project) {
   }
 }
 
+/** The example shop, exactly as it is in this repo, but without starting MockPhone a second time. */
+async function makeShop() {
+  const cwd = path.join(folder, 'shop');
+  await cp(fileURLToPath(new URL('../../example', import.meta.url)), cwd, { recursive: true, filter: (file) => !file.includes('node_modules') });
+  const about = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  about.scripts.dev = 'node server.js';
+  delete about.devDependencies;
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(about));
+  install(cwd);
+  return cwd;
+}
+
+/** Logs in to the shop with one number, in all three ways, and checks how the phone shows the number. */
+async function shopLogin(browser, project, typed, shown) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  context.setDefaultTimeout(10_000);
+  try {
+    const page = await context.newPage();
+    for (const app of ['sms', 'whatsapp', 'verify']) {
+      await page.goto(project.url);
+      await page.fill('#mobile', typed);
+      await page.click(`button[value="${app}"]`);
+      await page.locator('#otp').waitFor();
+      await page.locator('mock-phone .use').last().click();
+      assert.equal(await page.locator('mock-phone select option:checked').textContent(), shown);
+      await page.click('#otp-step button');
+      await page.getByText('You are logged in').waitFor();
+    }
+    if (process.env.MOCKPHONE_PICTURES) await page.screenshot({ path: path.join(process.env.MOCKPHONE_PICTURES, `shop-${shown.replace(/\W/g, '')}.png`) });
+    assert.doesNotMatch(project.output, /STOPPED: a real call/);
+  } finally {
+    await context.close();
+  }
+}
+
+async function shopRefuses(browser, project, typed) {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10_000);
+  try {
+    await page.goto(project.url);
+    await page.fill('#mobile', typed);
+    await page.click('button[value="sms"]');
+    await page.getByText('Enter 10 digits, or a number with + and the country code.').waitFor();
+  } finally {
+    await page.close();
+  }
+}
+
 let failed = 0;
 let browser;
 async function check(name, action) {
@@ -148,6 +196,17 @@ try {
     await check(`${name}: 8 open tabs still load`, () => manyTabs(browser, project));
     if (process.env.MOCKPHONE_DEBUG) console.log(project.output);
     project.stop();
+  }
+  if ('example shop'.includes(wanted)) {
+    let shop;
+    await check('Example shop: installs and starts', async () => { shop = await start(await makeShop()); });
+    if (shop) {
+      for (const [typed, shown] of [['98765 43210', '98765 43210'], ['+1 555 867 5310', '+1 5558675310'], ['+44 7400 123456', '+44 7400123456'], ['+971 50 123 4567', '+971 501234567']]) {
+        await check(`Example shop: ${typed} logs in by SMS, WhatsApp and Twilio Verify`, () => shopLogin(browser, shop, typed, shown));
+      }
+      await check('Example shop: 12345 is refused', () => shopRefuses(browser, shop, '12345'));
+      shop.stop();
+    }
   }
 } finally {
   await browser?.close();

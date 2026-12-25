@@ -50,7 +50,7 @@ test('an SMS sent with Twilio lands on the virtual phone', async () => {
   assert.match(body.sid, /^SM[0-9a-f]{32}$/);
   assert.equal(body.status, 'queued');
   const last = (await messages()).at(-1);
-  assert.deepEqual([last.app, last.to, last.text], ['sms', '9876543210', 'Your OTP is 482913']);
+  assert.deepEqual([last.app, last.to, last.text], ['sms', '+919876543210', 'Your OTP is 482913']);
 });
 
 test('a WhatsApp login template lands on the virtual phone', async () => {
@@ -67,7 +67,7 @@ test('WhatsApp through Twilio and plain WhatsApp text also work', async () => {
   assert.deepEqual((await messages()).slice(-2).map((message) => [message.app, message.text]), [['whatsapp', 'Hello from Twilio'], ['whatsapp', 'Hello from WhatsApp']]);
 });
 
-test('a number without 10 digits gets the same error as Twilio', async () => {
+test('a wrong number gets the same error as Twilio', async () => {
   const { status, body } = await send('twilio', { To: '+9112345', From: '+15005550006', Body: 'Hi' });
   assert.equal(status, 400);
   assert.equal(body.code, 21211);

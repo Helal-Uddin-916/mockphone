@@ -10,7 +10,7 @@ const whatsappId = process.env.WHATSAPP_PHONE_ID ?? '100000000000000';
 const whatsappToken = process.env.WHATSAPP_TOKEN ?? 'no-key-yet';
 
 async function sendSms(mobile, otp) {
-  await sms.messages.create({ to: `+91${mobile}`, from: process.env.TWILIO_FROM ?? '+15005550006', body: `${otp} is your MyShop OTP. Do not share it with anyone.` });
+  await sms.messages.create({ to: mobile, from: process.env.TWILIO_FROM ?? '+15005550006', body: `${otp} is your MyShop OTP. Do not share it with anyone.` });
 }
 
 // Twilio Verify makes the OTP and checks it, so this file never sees the OTP.
@@ -21,7 +21,7 @@ async function sendWhatsApp(mobile, otp) {
     method: 'POST',
     headers: { Authorization: `Bearer ${whatsappToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      messaging_product: 'whatsapp', to: `91${mobile}`, type: 'template',
+      messaging_product: 'whatsapp', to: mobile, type: 'template',
       template: { name: 'login_otp', language: { code: 'en' }, components: [{ type: 'body', parameters: [{ type: 'text', text: otp }] }] },
     }),
   });
@@ -33,19 +33,20 @@ app.use(express.json());
 app.use(express.static(new URL('./public', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1').replaceAll('%20', ' ')));
 
 const waiting = new Map(); // mobile number -> its OTP
-const clean = (mobile) => String(mobile ?? '').replace(/[\s-]/g, '').replace(/^\+91/, '');
+/** 10 digits is an Indian number. Every other country needs the + and the country code. */
+const clean = (mobile) => String(mobile ?? '').replace(/[\s()-]/g, '').replace(/^\d{10}$/, '+91$&');
 
 app.post('/send-otp', async (req, res) => {
   const mobile = clean(req.body.mobile);
   const useVerify = req.body.app === 'verify';
   const otp = String(randomInt(100000, 1000000));
   try {
-    if (useVerify) await verify.verifications.create({ to: `+91${mobile}`, channel: 'sms' });
+    if (useVerify) await verify.verifications.create({ to: mobile, channel: 'sms' });
     else await (req.body.app === 'whatsapp' ? sendWhatsApp : sendSms)(mobile, otp);
   } catch (error) {
     if ([60202, 60203].includes(error.code)) return res.status(429).json({ message: 'Too many tries. Wait 10 minutes.' });
     const wrongNumber = [21211, 21604, 60200, 131009].includes(error.code);
-    return res.status(wrongNumber ? 400 : 502).json({ message: wrongNumber ? 'Enter a 10-digit number.' : 'The OTP could not be sent. Try again.' });
+    return res.status(wrongNumber ? 400 : 502).json({ message: wrongNumber ? 'Enter 10 digits, or a number with + and the country code.' : 'The OTP could not be sent. Try again.' });
   }
   waiting.set(mobile, { otp, useVerify, until: Date.now() + 5 * 60_000, tries: 0 });
   res.json({ mobile });
@@ -54,7 +55,7 @@ app.post('/send-otp', async (req, res) => {
 /** Asks Twilio Verify if the OTP is right. Returns a message if it is not. */
 async function checkWithVerify(mobile, otp) {
   try {
-    const { status } = await verify.verificationChecks.create({ to: `+91${mobile}`, code: otp });
+    const { status } = await verify.verificationChecks.create({ to: mobile, code: otp });
     return status === 'approved' ? null : 'Wrong OTP. Check the phone and try again.';
   } catch (error) {
     if (error.code === 60202) return 'Too many tries. Wait 10 minutes.';

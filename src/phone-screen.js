@@ -71,7 +71,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
   let app = 'sms';
   let unread = 0;
 
-  const spaced = (digits) => `${digits.slice(0, 5)} ${digits.slice(5)}`;
+  // Country codes have 1, 2 or 3 digits. These are all with 1 or 2, every other one has 3.
+  // The list: https://www.itu.int/dms_pub/itu-t/opb/sp/t-sp-e.164d-2016-pdf-e.pdf
+  const countryCode = /^\+(1|7|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|\d{3})/;
+  /** +919876543210 -> 98765 43210, and +15558675310 -> +1 5558675310 */
+  const spaced = (full) => (full.startsWith('+91') ? `${full.slice(3, 8)} ${full.slice(8)}` : full.replace(countryCode, '$& '));
   const clock = (time) => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   function show(open) {
@@ -88,7 +92,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     const numbers = [...new Set(messages.map((message) => message.to))].reverse();
     if (!numbers.includes(number)) number = numbers[0] ?? null;
     $('.who').hidden = !number;
-    $('select').replaceChildren(...numbers.map((digits) => new Option(spaced(digits), digits, false, digits === number)));
+    $('select').replaceChildren(...numbers.map((full) => new Option(spaced(full), full, false, full === number)));
     for (const tab of root.querySelectorAll('[role="tab"]')) tab.setAttribute('aria-selected', String(tab.dataset.app === app));
     $('.clear').hidden = messages.length === 0;
 

@@ -1,5 +1,5 @@
 // Twilio messages: client.messages.create(...)
-import { notYet, randomId, remindCountryCode, reply, tenDigits, twilioError } from './shared.js';
+import { fullNumber, notYet, randomId, remindCountryCode, reply, twilioError } from './shared.js';
 
 export function twilioMessages(req, res, path, body, deliver) {
   const account = path.match(/^\/2010-04-01\/Accounts\/([^/]+)\/Messages\.json$/)?.[1];
@@ -10,10 +10,10 @@ export function twilioMessages(req, res, path, body, deliver) {
   if (!to) return twilioError(res, 400, 21604, "A 'To' phone number is required.");
   if (!from) return twilioError(res, 400, 21603, "A 'From' phone number is required.");
   if (!text) return twilioError(res, 400, 21602, 'Message body is required.');
-  if (!tenDigits(to)) return twilioError(res, 400, 21211, `Invalid 'To' Phone Number: ${to}`);
+  if (!fullNumber(to)) return twilioError(res, 400, 21211, `Invalid 'To' Phone Number: ${to}`);
 
   remindCountryCode(to);
-  deliver({ app: to.startsWith('whatsapp:') ? 'whatsapp' : 'sms', to: tenDigits(to), from: from.replace('whatsapp:', ''), text });
+  deliver({ app: to.startsWith('whatsapp:') ? 'whatsapp' : 'sms', to: fullNumber(to), from: from.replace('whatsapp:', ''), text });
   const sid = randomId('SM');
   const now = new Date().toUTCString().replace('GMT', '+0000');
   reply(res, 201, {

@@ -1,6 +1,6 @@
 // WhatsApp Cloud API: POST /{phone number id}/messages
 import { randomBytes } from 'node:crypto';
-import { notYet, reply, tenDigits } from './shared.js';
+import { fullNumber, notYet, remindCountryCode, reply } from './shared.js';
 
 export function whatsapp(req, res, path, body, deliver) {
   if (!/^\/v[\d.]+\/\d+\/messages$/.test(path) || req.method !== 'POST') return notYet(req, res, `WhatsApp ${path}`);
@@ -13,11 +13,13 @@ export function whatsapp(req, res, path, body, deliver) {
   }
   const text = whatsappText(data);
   if (!text) return notYet(req, res, `WhatsApp message type "${data.type ?? 'text'}"`);
-  if (!tenDigits(data.to)) return fail(131009, 'Parameter value is not valid', `"${data.to}" is not a valid phone number.`);
+  const to = fullNumber(data.to, { plusOptional: true });
+  if (!to) return fail(131009, 'Parameter value is not valid', `"${data.to}" is not a valid phone number.`);
 
-  deliver({ app: 'whatsapp', to: tenDigits(data.to), from: 'Your business', text });
+  remindCountryCode(String(data.to), 'WhatsApp');
+  deliver({ app: 'whatsapp', to, from: 'Your business', text });
   reply(res, 200, {
-    messaging_product: 'whatsapp', contacts: [{ input: data.to, wa_id: String(data.to).replace(/\D/g, '') }],
+    messaging_product: 'whatsapp', contacts: [{ input: data.to, wa_id: to.slice(1) }],
     messages: [{ id: `wamid.${randomBytes(24).toString('base64url')}`, message_status: 'accepted' }],
   });
 }
