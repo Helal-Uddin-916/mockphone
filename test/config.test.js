@@ -71,7 +71,7 @@ test('an own SMS company works with fetch, http and https, and its messages come
 });
 
 test('on a live website the config file is not read', () => {
-  const folder = project({ 'mockphone.config.mjs': "throw new Error('read')", 'app.mjs': "console.log('started', process.env.MOCKPHONE_HOSTS)" });
+  const folder = project({ 'mockphone.config.mjs': "throw new Error('read')", 'app.mjs': "console.log('started ' + process.env.MOCKPHONE_HOSTS)" });
   const { stdout, stderr } = run(folder, { NODE_ENV: 'production' });
   assert.match(stdout, /started undefined/);
   assert.doesNotMatch(stderr, /read/);
