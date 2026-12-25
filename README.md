@@ -12,10 +12,10 @@ It works with Node.js projects that use Twilio, Twilio Verify, MSG91 or the What
 
 ## Start in 30 seconds
 
-MockPhone is not on npm yet. Install it from GitHub:
+Install it in your project:
 
 ```sh
-npm install -D github:Helal-Uddin-916/mockphone
+npm install -D mockphone
 ```
 
 Put `npx mockphone` in front of the command that starts your project:
