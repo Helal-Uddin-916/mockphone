@@ -92,6 +92,21 @@ ${expressApi}app.listen(process.env.PORT);
 `,
   },
 
+  Hono: {
+    'package.json': json({ private: true, type: 'module', scripts: { dev: 'node server.js' }, dependencies: { hono: '^5.0.0', '@hono/node-server': '^2.0.0', twilio: '^6.0.0' } }),
+    'otp.js': otpCode,
+    'server.js': `import { serve } from '@hono/node-server';
+import { Hono } from 'hono';
+import { checkOtp, sendOtp } from './otp.js';
+const app = new Hono();
+app.get('/', (c) => c.html(${JSON.stringify(plainPage)}));
+app.get('/page.js', (c) => c.body(${JSON.stringify(plainScript)}, 200, { 'Content-Type': 'text/javascript' }));
+app.post('/api/send', async (c) => c.json(await sendOtp()));
+app.post('/api/check', async (c) => c.json(checkOtp((await c.req.json()).otp)));
+serve({ fetch: app.fetch, port: Number(process.env.PORT) });
+`,
+  },
+
   NestJS: {
     'package.json': json({ private: true, type: 'module', scripts: { dev: 'nest start --watch' }, dependencies: { '@nestjs/common': '^12.0.0', '@nestjs/core': '^12.0.0', '@nestjs/platform-express': '^12.0.0', 'reflect-metadata': '^0.2.0', rxjs: '^7.0.0', twilio: '^6.0.0' }, devDependencies: { '@nestjs/cli': '^12.0.0', '@types/node': '^22.0.0', typescript: '^5.0.0 || ^6.0.0' } }),
     'nest-cli.json': json({ sourceRoot: 'src' }),

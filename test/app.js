@@ -18,6 +18,13 @@ const whatsapp = async (data) => {
 };
 
 const strict = { '/strict': "script-src 'nonce-abc123'", '/helmet': "default-src 'self'; script-src 'self'" };
+const page = '<h1>Test page</h1>';
+const length = String(page.length);
+const forms = {
+  '/object': { 'Content-Type': 'text/html', 'Content-Length': length },
+  '/list': ['Content-Type', 'text/html', 'Content-Length', length],
+  '/pairs': [['Content-Type', 'text/html'], ['Content-Length', length]],
+};
 const server = http.createServer(async (req, res) => {
   if (req.url === '/compressed') {
     const small = /gzip/.test(req.headers['accept-encoding']);
@@ -30,6 +37,11 @@ const server = http.createServer(async (req, res) => {
     server.close(() => console.log('APP_CLOSED'));
     server.closeIdleConnections();
     return res.end();
+  }
+  if (forms[req.url]) return res.writeHead(200, forms[req.url]).end(page);
+  if (req.url === '/hono') { // the length is not a header, like in @hono/node-server
+    res._contentLength = page.length;
+    return res.writeHead(200, { 'Content-Type': 'text/html' }).end(page);
   }
   if (strict[req.url]) res.setHeader('Content-Security-Policy', strict[req.url]);
   if (req.method === 'GET') {

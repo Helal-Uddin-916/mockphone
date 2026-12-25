@@ -48,6 +48,15 @@ test('a page that is normally compressed gets the phone', async () => {
   assert.match(body, /<script src="\/__mockphone\/mockphone\.js"/);
 });
 
+test('a page gets the whole phone, however the server writes its headers', async () => {
+  // Every page is opened twice, because a server can use the same headers again.
+  for (const path of ['/object', '/list', '/pairs', '/hono', '/object', '/list', '/pairs']) {
+    const { headers, body } = await get(path, { headers: asPage });
+    assert.match(body, /^<h1>Test page<\/h1>\n<script src="\/__mockphone\/mockphone\.js" defer><\/script>\n$/, path);
+    if (headers['content-length']) assert.equal(Number(headers['content-length']), body.length, path);
+  }
+});
+
 test('a page the browser remembers is loaded again, with the phone', async () => {
   const { status, body } = await get('/remembered', { headers: { ...asPage, 'If-None-Match': '"old"' } });
   assert.equal(status, 200);

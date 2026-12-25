@@ -12,7 +12,7 @@
   "engines": { "node": ">=20.6" },
   "scripts": {
     "dev": "npm install --prefix example --no-audit --no-fund && npm run dev --prefix example",
-    "test": "node --test test/mockphone.test.js test/twilio-verify.test.js test/pages.test.js test/numbers.test.js test/wait-for-otp.test.js test/problems.test.js test/msg91.test.js test/site.test.js",
+    "test": "node --test test/mockphone.test.js test/twilio-verify.test.js test/pages.test.js test/numbers.test.js test/wait-for-otp.test.js test/problems.test.js test/msg91.test.js test/site.test.js test/missed.test.js test/cli.test.js",
     "site": "node -e \"fs.copyFileSync('src/phone-screen.js', 'site/phone.js')\"",
     "prepublishOnly": "npm test",
     "test:projects": "node test/projects/run.js"

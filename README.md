@@ -230,7 +230,7 @@ If your project calls something that isn't copied yet, MockPhone returns an erro
 - **Other SMS companies, email OTPs and phone calls.** MockPhone does not see them, so they are really sent.
 - **Login services that send the OTP for you**, like Supabase, Firebase, Clerk and Auth0. The message usually leaves from their servers and not from your code, so MockPhone does not see it and it is really sent.
 - **Projects that are not Node.js**, like Python, PHP or Bun, and code that runs in an Edge runtime.
-- **Some ways of calling.** `fetch`, `node:https` and libraries that use them are caught, like `twilio` and `axios`. HTTP/2 and the `undici` package are not caught, so they reach the real service. Calls through a company proxy are not fully tested.
+- **Some ways of calling.** `fetch`, `node:https` and libraries that use them are caught, like `twilio` and `axios`. MockPhone cannot show messages sent with HTTP/2, the `undici` package or a Twilio region. It stops these calls with an error, so they are not really sent. Calls through a company proxy are not fully tested.
 - **Checking if a number exists.** Only the length and the start of a number are checked.
 - **Real delivery.** It cannot tell you if a phone company would block your message, or if your account is set up right. Send one real message before you go live.
 - **The text of your templates**, because it is saved in your Twilio, MSG91 or WhatsApp account.
@@ -243,6 +243,7 @@ Every change is tested in a real browser with these projects:
 - Vite 8 with React, and the API in a separate Express server
 - Express 5 with helmet
 - NestJS 12
+- Hono 5
 
 ### Pages with very strict security rules
 

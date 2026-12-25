@@ -1,9 +1,32 @@
 #!/usr/bin/env node
 // Starts the virtual phone, then starts your project. Example: mockphone npm run dev
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { startPhone } from './phone-server.js';
 
 const [command, ...args] = process.argv.slice(2);
+if (command === '--version' || command === '-v') {
+  console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+  process.exit();
+}
+if (command === '--help' || command === '-h') {
+  console.log(`MockPhone catches the SMS and WhatsApp messages of your project and shows them on a virtual phone.
+
+  npx mockphone <command that starts your project>
+
+Examples:
+
+  npx mockphone npm run dev
+  npx mockphone node server.js
+
+Settings:
+
+  MOCKPHONE_PORT   the port of the phone's own page (normally 4000)
+  NODE_ENV         MockPhone is off when this is "production"
+
+More: https://github.com/Helal-Uddin-916/mockphone`);
+  process.exit();
+}
 if (!command) {
   console.log('Tell MockPhone how to start your project. Example:\n\n  npx mockphone npm run dev\n');
   process.exit(1);
