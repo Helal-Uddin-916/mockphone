@@ -26,7 +26,7 @@ const verify = (To) => call(twilioVerify, '/v2/Services/VAnumbers/Verifications'
 const verifyCheck = (To, Code) => call(twilioVerify, '/v2/Services/VAnumbers/VerificationCheck', form({ To, Code }));
 const cloud = (to) => call(whatsapp, '/v21.0/123/messages', JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: 'Hello' } }));
 
-const countries = { India: '+919876543210', 'the US': '+15558675310', 'the UK': '+447400123456', 'the United Arab Emirates': '+971501234567' };
+const countries = { India: '+919876543210', 'the US': '+15558675310', 'the UK': '+447700900123', 'the United Arab Emirates': '+971501234567' };
 for (const [country, number] of Object.entries(countries)) {
   test(`a number from ${country} works with Twilio messages`, () => {
     const { status, body } = message(number);

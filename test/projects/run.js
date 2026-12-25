@@ -247,6 +247,37 @@ async function shopProblems(browser, project) {
   }
 }
 
+/** Opens the website in site/ and uses the phone on it. It has no server. */
+async function website(browser) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  context.setDefaultTimeout(10_000);
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    const calls = [];
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('request', (request) => { if (/^http/.test(request.url())) calls.push(request.url()); });
+    await page.goto(new URL('../../site/index.html', import.meta.url).href);
+    const phone = page.locator('mock-phone');
+    for (const way of ['Send OTP by SMS', 'Send on WhatsApp']) {
+      await page.getByRole('button', { name: way }).click();
+      await phone.locator('.use').last().click();
+      if (process.env.MOCKPHONE_PICTURES) await page.screenshot({ path: path.join(process.env.MOCKPHONE_PICTURES, 'site.png') });
+      await page.getByRole('button', { name: 'Log in', exact: true }).click();
+      await page.getByText('You are logged in').waitFor();
+      await page.getByRole('button', { name: 'Try again' }).click();
+    }
+    await phone.locator('#problem').selectOption({ label: 'OTP is not delivered' });
+    await page.getByRole('button', { name: 'Send OTP by SMS' }).click();
+    await phone.getByText('1 message was stopped.').waitFor();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(calls, [], 'the website calls nobody');
+  } finally {
+    await context.close();
+  }
+}
+
 async function shopRefuses(browser, project, typed) {
   const page = await browser.newPage();
   page.setDefaultTimeout(10_000);
@@ -285,11 +316,12 @@ try {
     if (process.env.MOCKPHONE_DEBUG) console.log(project.output);
     project.stop();
   }
+  if ('website'.includes(wanted)) await check('Website: the phone works on the page', () => website(browser));
   if ('example shop'.includes(wanted)) {
     let shop;
     await check('Example shop: installs and starts', async () => { shop = await start(await makeShop()); });
     if (shop) {
-      for (const [typed, shown] of [['98765 43210', '98765 43210'], ['+1 555 867 5310', '+1 5558675310'], ['+44 7400 123456', '+44 7400123456'], ['+971 50 123 4567', '+971 501234567']]) {
+      for (const [typed, shown] of [['98765 43210', '98765 43210'], ['+1 555 867 5310', '+1 5558675310'], ['+44 7700 900123', '+44 7700900123'], ['+971 50 123 4567', '+971 501234567']]) {
         await check(`Example shop: ${typed} logs in by SMS, WhatsApp, Twilio Verify and MSG91`, () => shopLogin(browser, shop, typed, shown));
       }
       await check('Example shop: 12345 is refused', () => shopRefuses(browser, shop, '12345'));

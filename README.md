@@ -1,14 +1,16 @@
 # MockPhone
 
-A virtual phone for testing OTPs while you build.
+**A virtual phone for testing OTPs while you build.** Your website sends an SMS or a WhatsApp message with its normal code. MockPhone catches it and shows it on a phone in the corner of your page.
 
-Your website sends an SMS or a WhatsApp message with its normal code. MockPhone catches it and shows it on a phone in the corner of your page. No real message is sent, and you don't need a paid account.
+- No real message is sent, and you need no paid account.
+- You do not change your code.
+- It has no dependencies.
 
-![A login page with the virtual phone in the corner, showing an OTP](docs/phone.png)
+![Typing a phone number on a login page. A virtual phone slides up with the OTP, one click fills it in, and the login works.](docs/phone.gif)
 
-> This is an early version. It works with Node.js projects that use Twilio, MSG91 or the WhatsApp Cloud API.
+It works with Node.js projects that use Twilio, Twilio Verify, MSG91 or the WhatsApp Cloud API.
 
-## Install
+## Start in 30 seconds
 
 MockPhone is not on npm yet. Install it from GitHub:
 
@@ -16,9 +18,7 @@ MockPhone is not on npm yet. Install it from GitHub:
 npm install -D github:Helal-Uddin-916/mockphone
 ```
 
-## Use
-
-Put `mockphone` in front of the command that starts your project:
+Put `npx mockphone` in front of the command that starts your project:
 
 ```sh
 npx mockphone npm run dev
@@ -26,15 +26,57 @@ npx mockphone npm run dev
 
 Open your website on `localhost` and send an OTP. The phone slides up with the message. Click **Use code** to fill in the OTP.
 
-You don't change your code. For example, this normal Twilio code works as it is:
+You need Node.js 20.6 or newer.
+
+## Examples
+
+### Next.js
+
+This is a normal route with Twilio, `app/api/send-otp/route.js`. Nothing in it is about MockPhone:
 
 ```js
-await client.messages.create({
-  to: '+919876543210',
-  from: '+15005550006',
-  body: `Your OTP is ${otp}`,
-});
+import twilio from 'twilio';
+
+export async function POST(request) {
+  const { mobile } = await request.json();
+  const client = twilio(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
+  const otp = String(Math.floor(100000 + Math.random() * 900000)); // save it, to check it later
+  await client.messages.create({ to: mobile, from: process.env.TWILIO_FROM, body: `Your OTP is ${otp}` });
+  return Response.json({ sent: true });
+}
 ```
+
+```sh
+npx mockphone npx next dev
+```
+
+### Express
+
+```js
+import express from 'express';
+
+const app = express();
+app.use(express.json());
+app.use(express.static('public'));
+
+app.post('/send-otp', async (req, res) => {
+  const otp = String(Math.floor(100000 + Math.random() * 900000)); // save it, to check it later
+  const answer = await fetch(`https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_ID}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: req.body.mobile, type: 'text', text: { body: `Your OTP is ${otp}` } }),
+  });
+  res.json({ sent: answer.ok });
+});
+
+app.listen(3000);
+```
+
+```sh
+npx mockphone node server.js
+```
+
+The Twilio library needs an account SID that starts with `AC` and any token, also in a test. Invented ones are fine.
 
 ### Twilio Verify
 
@@ -74,6 +116,8 @@ It follows [MSG91's rules](https://docs.msg91.com/otp), and they are not the sam
 The text of your templates is in your MSG91 account, so the phone cannot show it. It shows a simple text with the OTP and your values.
 
 ## Test a problem
+
+![The phone with an SMS. Under the phone number is the menu to test a problem.](docs/phone.png)
 
 In real life an OTP can come late, or never. Choose a problem in the **Test a problem** menu on the phone. It works for one phone number, so send one OTP first to see the number there.
 
@@ -164,7 +208,7 @@ MockPhone is only for your own computer.
 
 Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to `production` there, your customers won't get their messages.
 
-## What works today
+## What works, and what does not
 
 | Service | Works | Not yet |
 | --- | --- | --- |
@@ -175,9 +219,18 @@ Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to 
 
 If your project calls something that isn't copied yet, MockPhone returns an error that says so.
 
+**What does not work:**
+
+- **Other SMS companies, email OTPs and phone calls.** MockPhone does not see them, so they are really sent.
+- **Projects that are not Node.js**, like Python, PHP or Bun, and code that runs in an Edge runtime.
+- **Some ways of calling.** `fetch`, `node:https` and libraries that use them are caught, like `twilio` and `axios`. HTTP/2 and the `undici` package are not caught, so they reach the real service. Calls through a company proxy are not fully tested.
+- **Checking if a number exists.** Only the length and the start of a number are checked.
+- **Real delivery.** It cannot tell you if a phone company would block your message, or if your account is set up right. Send one real message before you go live.
+- **The text of your templates**, because it is saved in your Twilio, MSG91 or WhatsApp account.
+
 ### Tested projects
 
-The phone is tested in a real browser with these projects:
+Every change is tested in a real browser with these projects:
 
 - Next.js 16 (App Router, `next dev`)
 - Vite 8 with React, and the API in a separate Express server
@@ -198,17 +251,13 @@ npm run dev
 
 This starts a small shop website. Open the address it shows, usually http://localhost:3000.
 
-## Run the tests
+## Help
 
-```sh
-npm test
-```
+- Something does not work, or you miss a service: [open an issue](https://github.com/Helal-Uddin-916/mockphone/issues/new/choose).
+- You want to change something: [CONTRIBUTING.md](CONTRIBUTING.md).
+- You found a security problem: [SECURITY.md](SECURITY.md).
 
-There is also a slow test. It makes the small projects from the list above in a temporary folder, starts them and the example shop, and logs in with a real browser. It needs the internet and Google Chrome:
-
-```sh
-npm run test:projects
-```
+MockPhone is not made by or connected to Twilio, MSG91, Meta or WhatsApp.
 
 ## License
 

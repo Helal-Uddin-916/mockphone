@@ -7,6 +7,7 @@ import { after, before, mock, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isOnThisComputer, sendReports, sign } from '../src/services/twilio-reports.js';
 import { waitForOtp } from '../src/test.cjs';
+import { stop } from './stop.js';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
@@ -34,7 +35,7 @@ before(async () => {
   await new Promise((resolve) => receiver.listen(0, 'localhost', resolve));
 });
 after(() => {
-  child.kill();
+  stop(child);
   receiver.close();
 });
 
@@ -127,7 +128,7 @@ test('with a Messaging Service the answer is "accepted" and there is a "queued" 
 
 test('only localhost and 127.0.0.1 count as this computer', () => {
   for (const yes of ['http://localhost/a', 'http://localhost:3000/a?b=c', 'https://127.0.0.1:8443/a']) assert.equal(isOnThisComputer(yes), true, yes);
-  for (const no of ['https://www.myshop.in/a', 'http://localhost.myshop.in/', 'http://myshop.in/localhost', 'http://localhost@myshop.in/', 'http://127.0.0.1.myshop.in/', 'http://192.168.1.5/', 'http://169.254.169.254/', 'ftp://localhost/', 'localhost:3000', '']) assert.equal(isOnThisComputer(no), false, no);
+  for (const no of ['https://www.myshop.example/a', 'http://localhost.myshop.example/', 'http://myshop.example/localhost', 'http://localhost@myshop.example/', 'http://127.0.0.1.myshop.example/', 'http://192.168.1.5/', 'http://169.254.169.254/', 'ftp://localhost/', 'localhost:3000', '']) assert.equal(isOnThisComputer(no), false, no);
 });
 
 test('a report to a public address is never sent', async (t) => {
@@ -136,11 +137,11 @@ test('a report to a public address is never sent', async (t) => {
   const lines = [];
   mock.method(console, 'log', (line) => lines.push(line));
   t.after(() => mock.restoreAll());
-  for (const url of ['https://www.myshop.in/status', 'http://localhost@myshop.in/', 'http://192.168.1.5/status']) {
+  for (const url of ['https://www.myshop.example/status', 'http://localhost@myshop.example/', 'http://192.168.1.5/status']) {
     for (const problem of [null, 'late', 'lost', 'off']) await sendReports({ address: url, app: 'sms', fields: {}, outcome: { problem, wait: 0 } });
   }
   assert.equal(calls.length, 0);
-  assert.match(lines[0], /no delivery report was sent to https:\/\/www\.myshop\.in\/status, because it is not on this computer/);
+  assert.match(lines[0], /no delivery report was sent to https:\/\/www\.myshop\.example\/status, because it is not on this computer/);
   // The check above would notice a call: with localhost there is one.
   await sendReports({ address: 'http://localhost:1/', app: 'whatsapp', fields: {}, outcome: { problem: 'off' } });
   assert.equal(calls.length, 1);
@@ -162,7 +163,7 @@ test('a report never follows a redirect', async () => {
 });
 
 test('a broken address gets the same error as Twilio', async () => {
-  for (const wrong of ['localhost:3000/status', '/status', 'http://my_shop.in/', `http://localhost/${'a'.repeat(4000)}`]) {
+  for (const wrong of ['localhost:3000/status', '/status', 'http://my_shop.example/', `http://localhost/${'a'.repeat(4000)}`]) {
     const { status, body } = await send(newNumber(), { StatusCallback: wrong });
     assert.deepEqual([status, body.code], [400, 21609], wrong.slice(0, 40));
   }

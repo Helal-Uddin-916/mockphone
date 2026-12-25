@@ -6,6 +6,7 @@ import os from 'node:os';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isFromThisComputer, rulesAllowPhone } from '../src/pages.js';
+import { stop } from './stop.js';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 const wait = async (check) => {
@@ -15,7 +16,7 @@ const wait = async (check) => {
 
 function start(env = {}) {
   const child = spawn(process.execPath, [file('../src/cli.js'), process.execPath, file('./app.js')], { env: { ...process.env, MOCKPHONE_PORT: '4750', ...env } });
-  const run = { output: '', stop: () => child.kill() };
+  const run = { output: '', stop: () => stop(child) };
   child.stdout.on('data', (data) => { run.output += data; });
   run.ready = wait(() => run.output.match(/APP_PORT=(\d+)/)?.[1]).then((port) => { run.port = Number(port); });
   return run;
@@ -69,7 +70,7 @@ test("other websites cannot use the phone's files on your website's address", as
   assert.equal((await get('/__mockphone/events', { headers: { Origin: 'https://other-site.example' } })).status, 403);
   assert.equal((await get('/__mockphone/clear', { method: 'POST', headers: { Origin: 'https://other-site.example' } })).status, 403);
   // Not opened on localhost: the website answers by itself, MockPhone does nothing.
-  assert.equal((await get('/__mockphone/events', { headers: { Host: 'www.myshop.in' } })).body, '<h1>Test page</h1>');
+  assert.equal((await get('/__mockphone/events', { headers: { Host: 'www.myshop.example' } })).body, '<h1>Test page</h1>');
 });
 
 test('other websites cannot turn on a problem', async () => {

@@ -19,10 +19,15 @@ if (process.env.NODE_ENV === 'production') {
   console.log(`\n  MockPhone is on. Open your website and send an OTP.\n  The phone also has its own page: http://localhost:${port}\n`);
 }
 
-const child = spawn(command, args, { stdio: 'inherit', env, shell: process.platform === 'win32' });
+// Windows needs a shell to find commands like npm, and a shell needs quotes around names with spaces.
+const windows = process.platform === 'win32';
+const quoted = (text) => (/^[\w./:\\@=-]+$/.test(text) ? text : `"${text.replaceAll('"', '\\"')}"`);
+const child = windows
+  ? spawn([command, ...args].map(quoted).join(' '), { stdio: 'inherit', env, shell: true })
+  : spawn(command, args, { stdio: 'inherit', env });
 child.on('error', (error) => {
   console.error(`MockPhone could not start "${command}": ${error.message}`);
   process.exit(1);
 });
 child.on('exit', (code, signal) => process.exit(signal ? 1 : code));
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { if (!windows) child.kill(signal); }); // Windows stops the project by itself

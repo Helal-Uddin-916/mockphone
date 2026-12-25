@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stop } from './stop.js';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -17,7 +18,7 @@ function start(env = {}) {
     });
     child.once('exit', () => reject(new Error(`It stopped too early: ${output}`)));
   });
-  return { ready, stop: () => child.kill() };
+  return { ready, stop: () => stop(child) };
 }
 
 let run;
@@ -81,7 +82,7 @@ test('a call that is not copied yet fails with a clear message', async () => {
 
 test('the phone is added only to pages opened on this computer', async () => {
   assert.match(await page('localhost:3000'), /mockphone\.js/);
-  assert.doesNotMatch(await page('www.myshop.in'), /mockphone\.js/);
+  assert.doesNotMatch(await page('www.myshop.example'), /mockphone\.js/);
 });
 
 test('other websites cannot read the messages', async () => {

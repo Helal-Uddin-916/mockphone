@@ -130,10 +130,10 @@ test('a missing or wrong number and a missing template are errors', () => {
 
 test('numbers from other countries work, and 10 digits are Indian with a reminder', () => {
   send({ mobile: '15558675310' });
-  send({ mobile: '+447400123456' });
+  send({ mobile: '+447700900123' });
   assert.equal(terminal.length, 0);
   send({ mobile: '9876543210' });
-  assert.deepEqual(phone.map(({ to }) => to), ['+15558675310', '+447400123456', '+919876543210']);
+  assert.deepEqual(phone.map(({ to }) => to), ['+15558675310', '+447700900123', '+919876543210']);
   assert.match(terminal[0], /real MSG91 needs the country code\. Use 919876543210$/);
 });
 

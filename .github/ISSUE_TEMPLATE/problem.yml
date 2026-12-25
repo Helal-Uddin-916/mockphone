@@ -1,0 +1,40 @@
+name: Something does not work
+description: The phone does not appear, an OTP does not arrive, or something else is wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not write real phone numbers, OTPs, passwords or keys here. Everybody can read this.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      description: The command you ran, and the shortest code that shows the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: terminal
+    attributes:
+      label: What does the terminal say?
+      description: Also look for red errors in the browser console.
+      render: text
+  - type: input
+    id: project
+    attributes:
+      label: Your project
+      placeholder: Next.js 16 with Twilio Verify
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Your computer
+      placeholder: Windows 11, Node 24, MockPhone 1.0.0, Chrome
+    validations:
+      required: true

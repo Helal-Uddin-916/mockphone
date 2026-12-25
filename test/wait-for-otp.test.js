@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { waitForOtp } from 'mockphone/test';
+import { stop } from './stop.js';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 let child;
@@ -24,7 +25,7 @@ before(async () => {
   });
   port = Number(output.match(/localhost:(\d+)/)[1]);
 });
-after(() => child.kill());
+after(() => stop(child));
 
 let last = 9000000000;
 const newNumber = () => `+91${++last}`; // every test has its own number

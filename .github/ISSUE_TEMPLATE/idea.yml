@@ -1,0 +1,15 @@
+name: An idea, or another service
+description: Something that MockPhone should do or copy.
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to test, and why can you not do it today?
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Link to the official documentation
+      description: For a new service or call. MockPhone copies only what is documented.
