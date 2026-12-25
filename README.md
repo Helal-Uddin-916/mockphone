@@ -8,6 +8,8 @@
 
 ![Typing a phone number on a login page. A virtual phone slides up with the OTP, one click fills it in, and the login works.](docs/phone.gif)
 
+**[Try the phone in your browser](https://helal-uddin-916.github.io/mockphone/)**, without installing anything.
+
 It works with Node.js projects that use Twilio, Twilio Verify, MSG91 or the WhatsApp Cloud API.
 
 ## Start in 30 seconds
