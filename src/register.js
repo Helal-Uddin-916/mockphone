@@ -4,9 +4,10 @@
 import http from 'node:http';
 import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
+import { HOSTS } from './services/hosts.js';
 
 const port = Number(process.env.MOCKPHONE_PORT);
-const SERVICES = new Set(['api.twilio.com', 'graph.facebook.com']);
+const SERVICES = new Set(HOSTS);
 
 if (port && process.env.NODE_ENV !== 'production') {
   catchMessages();

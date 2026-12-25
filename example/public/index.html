@@ -32,7 +32,7 @@ button.quiet { background: none; color: var(--main); }
     <label for="mobile">Mobile number</label>
     <input id="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" aria-describedby="number-error">
     <div class="error" id="number-error" role="alert"></div>
-    <div class="row"><button name="app" value="sms">Send OTP by SMS</button><button class="quiet" name="app" value="whatsapp">Send OTP on WhatsApp</button></div>
+    <div class="row"><button name="app" value="sms">Send OTP by SMS</button><button class="quiet" name="app" value="whatsapp">Send OTP on WhatsApp</button><button class="quiet" name="app" value="verify">Send with Twilio Verify</button></div>
   </form>
   <form id="otp-step" novalidate hidden>
     <h1>Enter your OTP</h1>

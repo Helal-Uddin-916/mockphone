@@ -25,10 +25,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
 @media (max-width: 640px) { .phone:not(.page) { right: 12px; bottom: 12px; height: min(330px, 48vh); border-width: 7px; border-radius: 30px; } }
 .page { position: static; margin: 24px auto; animation: none; }
-.top { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 2px 20px; font-size: 13px; font-weight: 600; }
+.top { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 4px 20px; font-size: 13px; font-weight: 600; }
+.label { margin: 0; padding: 5px 16px; background: var(--bubble); color: var(--ink); font-size: 12px; text-align: center; }
 .close { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; }
 .close:hover { background: var(--bubble); }
-.who { padding: 0 16px 8px; }
+.who { padding: 8px 16px; }
 .who label { display: block; font-size: 12px; color: var(--soft); }
 .who select { width: 100%; padding: 2px 0; font-size: 17px; font-weight: 600; background: var(--screen); }
 .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; }
@@ -53,6 +54,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 </button>
 <section class="phone" aria-label="Virtual phone" hidden>
   <div class="top"><span class="clock"></span><button class="close" type="button" aria-label="Close virtual phone"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
+  <p class="label">Virtual phone: no real messages are sent</p>
   <div class="who"><label for="number">This phone's number</label><select id="number"></select></div>
   <div class="tabs" role="tablist"><button type="button" role="tab" data-app="sms">SMS</button><button type="button" role="tab" data-app="whatsapp">WhatsApp</button></div>
   <div class="list" role="log" aria-live="polite" tabindex="0"></div>

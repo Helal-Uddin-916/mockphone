@@ -36,10 +36,26 @@ await client.messages.create({
 });
 ```
 
+### Twilio Verify
+
+Twilio Verify works too. Twilio normally makes and checks the OTP for you, so MockPhone does the same:
+
+```js
+const verify = client.verify.v2.services(process.env.TWILIO_VERIFY_SID);
+
+await verify.verifications.create({ to: '+919876543210', channel: 'sms' });
+
+const { status } = await verify.verificationChecks.create({ to: '+919876543210', code });
+// status is 'approved' or 'pending'
+```
+
+It follows [Twilio's rules](https://www.twilio.com/docs/verify/api): a code works once and for 10 minutes, sending again keeps the same code, and the 6th wrong try is refused.
+
 ## Good to know
 
 - **Any 10-digit number works**, real or not, with or without +91. Every number gets its own phone.
 - **A wrong number gets the same error** that Twilio gives, so you can test that too.
+- **Keep the +91 in your code.** MockPhone works without it, but the real Twilio needs it. The terminal reminds you.
 - **The phone also has its own page** at `http://localhost:4000`.
 
 ## On a live website
@@ -56,7 +72,8 @@ Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to 
 
 | Service | Works | Not yet |
 | --- | --- | --- |
-| Twilio | Sending SMS and WhatsApp messages | Twilio Verify, delivery reports, calls |
+| Twilio | Sending SMS and WhatsApp messages | Delivery reports, calls |
+| Twilio Verify | Sending and checking OTPs by SMS and WhatsApp | OTPs by call and email |
 | WhatsApp Cloud API | Text and template messages | Buttons, pictures, delivery reports |
 
 If your project calls something that isn't copied yet, MockPhone returns an error that says so.
@@ -65,10 +82,11 @@ If your project calls something that isn't copied yet, MockPhone returns an erro
 
 ```sh
 git clone https://github.com/Helal-Uddin-916/mockphone.git
-cd mockphone/example
-npm install
+cd mockphone
 npm run dev
 ```
+
+This starts a small shop website. Open the address it shows, usually http://localhost:3000.
 
 ## Run the tests
 

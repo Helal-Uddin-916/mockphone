@@ -3,16 +3,15 @@ import http from 'node:http';
 import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { reply } from './services/shared.js';
+import { twilioMessages } from './services/twilio-messages.js';
+import { twilioVerify } from './services/twilio-verify.js';
+import { whatsapp } from './services/whatsapp.js';
+
+const services = new Map([['api.twilio.com', twilioMessages], ['verify.twilio.com', twilioVerify], ['graph.facebook.com', whatsapp]]);
 
 const messages = [];
 const screens = new Set();
-
-/** Any 10 digits is a phone number, with or without +91. Returns null for anything else. */
-export function tenDigits(value) {
-  const digits = String(value ?? '').replace(/^whatsapp:/, '').replace(/[\s()+-]/g, '');
-  const number = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-  return /^\d{10}$/.test(number) ? number : null;
-}
 
 function deliver(message) {
   const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), ...message };
@@ -20,69 +19,6 @@ function deliver(message) {
   if (messages.length > 200) messages.shift();
   for (const screen of screens) screen.write(`data: ${JSON.stringify({ add: saved })}\n\n`);
   console.log(`  MockPhone: ${message.app === 'sms' ? 'SMS' : 'WhatsApp'} to ${message.to}`);
-}
-
-const reply = (res, status, body) => {
-  res.writeHead(status, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(body));
-};
-
-function twilio(req, res, path, body) {
-  const fail = (code, message) => reply(res, 400, { code, message, more_info: `https://www.twilio.com/docs/errors/${code}`, status: 400 });
-  const account = path.match(/^\/2010-04-01\/Accounts\/([^/]+)\/Messages\.json$/)?.[1];
-  if (!account || req.method !== 'POST') return notYet(req, res, `Twilio ${path}`);
-  const form = new URLSearchParams(body);
-  const [to, text] = [form.get('To'), form.get('Body')];
-  const from = form.get('From') ?? form.get('MessagingServiceSid');
-  if (!to) return fail(21604, "A 'To' phone number is required.");
-  if (!from) return fail(21603, "A 'From' phone number is required.");
-  if (!text) return fail(21602, 'Message body is required.');
-  if (!tenDigits(to)) return fail(21211, `Invalid 'To' Phone Number: ${to}`);
-
-  deliver({ app: to.startsWith('whatsapp:') ? 'whatsapp' : 'sms', to: tenDigits(to), from: from.replace('whatsapp:', ''), text });
-  const sid = `SM${randomBytes(16).toString('hex')}`;
-  const now = new Date().toUTCString().replace('GMT', '+0000');
-  reply(res, 201, {
-    account_sid: account, api_version: '2010-04-01', body: text, date_created: now, date_sent: null, date_updated: now,
-    direction: 'outbound-api', error_code: null, error_message: null, from: form.get('From'),
-    messaging_service_sid: form.get('MessagingServiceSid'), num_media: '0', num_segments: '1', price: null, price_unit: 'USD',
-    sid, status: 'queued', subresource_uris: { media: `/2010-04-01/Accounts/${account}/Messages/${sid}/Media.json` }, to,
-    uri: `/2010-04-01/Accounts/${account}/Messages/${sid}.json`,
-  });
-}
-
-function whatsapp(req, res, path, body) {
-  if (!/^\/v[\d.]+\/\d+\/messages$/.test(path) || req.method !== 'POST') return notYet(req, res, `WhatsApp ${path}`);
-  const fail = (code, message, details) => reply(res, 400, { error: { message: `(#${code}) ${message}`, type: 'OAuthException', code, error_data: { messaging_product: 'whatsapp', details }, fbtrace_id: randomBytes(8).toString('hex') } });
-  let data;
-  try {
-    data = JSON.parse(body);
-  } catch {
-    return fail(100, 'Invalid parameter', 'The request is not valid JSON.');
-  }
-  const text = whatsappText(data);
-  if (!text) return notYet(req, res, `WhatsApp message type "${data.type ?? 'text'}"`);
-  if (!tenDigits(data.to)) return fail(131009, 'Parameter value is not valid', `"${data.to}" is not a valid phone number.`);
-
-  deliver({ app: 'whatsapp', to: tenDigits(data.to), from: 'Your business', text });
-  reply(res, 200, {
-    messaging_product: 'whatsapp', contacts: [{ input: data.to, wa_id: String(data.to).replace(/\D/g, '') }],
-    messages: [{ id: `wamid.${randomBytes(24).toString('base64url')}`, message_status: 'accepted' }],
-  });
-}
-
-function whatsappText(data) {
-  if (!data.type || data.type === 'text') return data.text?.body;
-  if (data.type !== 'template') return null;
-  const values = (data.template?.components ?? []).filter((part) => part.type === 'body').flatMap((part) => part.parameters ?? []).map((value) => value.text).filter(Boolean);
-  // Login templates always use this sentence. Other templates show their name and values.
-  if (values.length === 1 && /^\d{4,8}$/.test(values[0])) return `${values[0]} is your verification code.`;
-  return `Template "${data.template?.name}"${values.length ? `: ${values.join(', ')}` : ''}`;
-}
-
-function notYet(req, res, what) {
-  console.log(`  MockPhone does not copy this yet: ${req.method} ${what}`);
-  reply(res, 501, { message: `MockPhone does not copy this yet: ${req.method} ${what}`, status: 501 });
 }
 
 const isLocal = (host = '') => /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.localhost)(:\d+)?$/.test(host);
@@ -95,8 +31,8 @@ async function handle(req, res) {
   for await (const chunk of req) body += chunk;
 
   const [, host, path] = pathname.match(/^\/service\/([^/]+)(\/.*)$/) ?? [];
-  if (host === 'api.twilio.com') return twilio(req, res, path, body);
-  if (host === 'graph.facebook.com') return whatsapp(req, res, path, body);
+  const answer = services.get(host);
+  if (answer) return answer(req, res, path, body, deliver);
 
   // Only pages opened on this computer may read the messages.
   const origin = req.headers.origin;

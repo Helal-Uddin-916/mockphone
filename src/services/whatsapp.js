@@ -1,0 +1,32 @@
+// WhatsApp Cloud API: POST /{phone number id}/messages
+import { randomBytes } from 'node:crypto';
+import { notYet, reply, tenDigits } from './shared.js';
+
+export function whatsapp(req, res, path, body, deliver) {
+  if (!/^\/v[\d.]+\/\d+\/messages$/.test(path) || req.method !== 'POST') return notYet(req, res, `WhatsApp ${path}`);
+  const fail = (code, message, details) => reply(res, 400, { error: { message: `(#${code}) ${message}`, type: 'OAuthException', code, error_data: { messaging_product: 'whatsapp', details }, fbtrace_id: randomBytes(8).toString('hex') } });
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return fail(100, 'Invalid parameter', 'The request is not valid JSON.');
+  }
+  const text = whatsappText(data);
+  if (!text) return notYet(req, res, `WhatsApp message type "${data.type ?? 'text'}"`);
+  if (!tenDigits(data.to)) return fail(131009, 'Parameter value is not valid', `"${data.to}" is not a valid phone number.`);
+
+  deliver({ app: 'whatsapp', to: tenDigits(data.to), from: 'Your business', text });
+  reply(res, 200, {
+    messaging_product: 'whatsapp', contacts: [{ input: data.to, wa_id: String(data.to).replace(/\D/g, '') }],
+    messages: [{ id: `wamid.${randomBytes(24).toString('base64url')}`, message_status: 'accepted' }],
+  });
+}
+
+function whatsappText(data) {
+  if (!data.type || data.type === 'text') return data.text?.body;
+  if (data.type !== 'template') return null;
+  const values = (data.template?.components ?? []).filter((part) => part.type === 'body').flatMap((part) => part.parameters ?? []).map((value) => value.text).filter(Boolean);
+  // Login templates always use this sentence. Other templates show their name and values.
+  if (values.length === 1 && /^\d{4,8}$/.test(values[0])) return `${values[0]} is your verification code.`;
+  return `Template "${data.template?.name}"${values.length ? `: ${values.join(', ')}` : ''}`;
+}

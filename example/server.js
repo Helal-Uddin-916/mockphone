@@ -13,6 +13,9 @@ async function sendSms(mobile, otp) {
   await sms.messages.create({ to: `+91${mobile}`, from: process.env.TWILIO_FROM ?? '+15005550006', body: `${otp} is your MyShop OTP. Do not share it with anyone.` });
 }
 
+// Twilio Verify makes the OTP and checks it, so this file never sees the OTP.
+const verify = sms.verify.v2.services(process.env.TWILIO_VERIFY_SID ?? `VA${'0'.repeat(32)}`);
+
 async function sendWhatsApp(mobile, otp) {
   const response = await fetch(`https://graph.facebook.com/v21.0/${whatsappId}/messages`, {
     method: 'POST',
@@ -34,19 +37,39 @@ const clean = (mobile) => String(mobile ?? '').replace(/[\s-]/g, '').replace(/^\
 
 app.post('/send-otp', async (req, res) => {
   const mobile = clean(req.body.mobile);
+  const useVerify = req.body.app === 'verify';
   const otp = String(randomInt(100000, 1000000));
   try {
-    await (req.body.app === 'whatsapp' ? sendWhatsApp : sendSms)(mobile, otp);
+    if (useVerify) await verify.verifications.create({ to: `+91${mobile}`, channel: 'sms' });
+    else await (req.body.app === 'whatsapp' ? sendWhatsApp : sendSms)(mobile, otp);
   } catch (error) {
-    const wrongNumber = [21211, 21604, 131009].includes(error.code);
+    if ([60202, 60203].includes(error.code)) return res.status(429).json({ message: 'Too many tries. Wait 10 minutes.' });
+    const wrongNumber = [21211, 21604, 60200, 131009].includes(error.code);
     return res.status(wrongNumber ? 400 : 502).json({ message: wrongNumber ? 'Enter a 10-digit number.' : 'The OTP could not be sent. Try again.' });
   }
-  waiting.set(mobile, { otp, until: Date.now() + 5 * 60_000, tries: 0 });
+  waiting.set(mobile, { otp, useVerify, until: Date.now() + 5 * 60_000, tries: 0 });
   res.json({ mobile });
 });
 
-app.post('/login', (req, res) => {
+/** Asks Twilio Verify if the OTP is right. Returns a message if it is not. */
+async function checkWithVerify(mobile, otp) {
+  try {
+    const { status } = await verify.verificationChecks.create({ to: `+91${mobile}`, code: otp });
+    return status === 'approved' ? null : 'Wrong OTP. Check the phone and try again.';
+  } catch (error) {
+    if (error.code === 60202) return 'Too many tries. Wait 10 minutes.';
+    return 'This OTP is no longer valid. Send a new one.';
+  }
+}
+
+app.post('/login', async (req, res) => {
   const mobile = clean(req.body.mobile);
+  if (waiting.get(mobile)?.useVerify) {
+    const problem = await checkWithVerify(mobile, String(req.body.otp).trim());
+    if (problem) return res.status(400).json({ message: problem });
+    waiting.delete(mobile);
+    return res.json({ mobile });
+  }
   const sent = waiting.get(mobile);
   if (!sent || sent.until < Date.now() || sent.tries >= 5) return res.status(400).json({ message: 'This OTP is no longer valid. Send a new one.' });
   sent.tries += 1;
