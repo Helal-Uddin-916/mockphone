@@ -1,0 +1,30 @@
+// A tiny project for the tests. It calls the real addresses of Twilio and WhatsApp, like any normal app.
+import http from 'node:http';
+import https from 'node:https';
+
+const twilio = (form, path = '/2010-04-01/Accounts/ACtest/Messages.json') => new Promise((resolve, reject) => {
+  const request = https.request({ hostname: 'api.twilio.com', path, method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, async (response) => {
+    let body = '';
+    for await (const chunk of response) body += chunk;
+    resolve({ status: response.statusCode, body: JSON.parse(body) });
+  });
+  request.on('error', reject);
+  request.end(new URLSearchParams(form).toString());
+});
+const whatsapp = async (data) => {
+  const response = await fetch('https://graph.facebook.com/v21.0/123/messages', { method: 'POST', body: JSON.stringify(data) });
+  return { status: response.status, body: await response.json() };
+};
+
+const server = http.createServer(async (req, res) => {
+  if (req.url === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    return res.end('<h1>Test page</h1>');
+  }
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  const { service, data, path } = JSON.parse(body);
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(await (service === 'twilio' ? twilio(data, path) : whatsapp(data))));
+});
+server.listen(0, () => console.log(`APP_PORT=${server.address().port}`));

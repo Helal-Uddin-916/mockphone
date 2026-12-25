@@ -1,0 +1,11 @@
+{
+  "name": "mockphone-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "mockphone node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": { "express": "^5.0.0", "twilio": "^6.0.0" },
+  "devDependencies": { "mockphone": "file:.." }
+}

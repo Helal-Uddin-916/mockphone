@@ -1,0 +1,13 @@
+{
+  "name": "mockphone",
+  "version": "0.1.0",
+  "description": "A virtual phone for testing SMS and WhatsApp OTPs while you build. No code changes, no paid account.",
+  "type": "module",
+  "bin": { "mockphone": "src/cli.js" },
+  "files": ["src"],
+  "engines": { "node": ">=20.6" },
+  "scripts": { "test": "node --test test/mockphone.test.js" },
+  "repository": { "type": "git", "url": "git+https://github.com/Helal-Uddin-916/mockphone.git" },
+  "keywords": ["otp", "sms", "whatsapp", "twilio", "testing", "mock", "localhost"],
+  "license": "MIT"
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyShop login</title>
+<style>
+:root { --page: #eaeef7; --ink: #1c2338; --soft: #56607a; --card: #fff; --line: #b9c1d6; --main: #3547c4; --on-main: #fff; --bad: #b3202c; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --page: #10141f; --ink: #eceef6; --soft: #a4adc4; --card: #1a2030; --line: #465069; --main: #a5b0ff; --on-main: #14193a; --bad: #ff9aa2; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--page); color: var(--ink); font: 400 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+header { padding: 20px clamp(20px, 6vw, 72px); font-size: 22px; font-weight: 700; }
+main { padding: 6vh clamp(20px, 6vw, 72px); max-width: 560px; }
+h1 { font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 8px; text-wrap: balance; }
+p { margin: 0 0 24px; color: var(--soft); }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input { width: 100%; font: inherit; font-size: 20px; color: inherit; background: var(--card); border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+input:focus-visible, button:focus-visible { outline: 3px solid color-mix(in srgb, var(--main) 45%, transparent); outline-offset: 2px; }
+.error { color: var(--bad); min-height: 26px; margin: 6px 0 12px; }
+button { font: inherit; font-weight: 600; border-radius: 10px; padding: 12px 20px; border: 1.5px solid var(--main); background: var(--main); color: var(--on-main); cursor: pointer; }
+button.quiet { background: none; color: var(--main); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>MyShop</header>
+<main>
+  <form id="number-step" novalidate>
+    <h1>Log in with your mobile number</h1>
+    <p>We will send you a 6-digit OTP.</p>
+    <label for="mobile">Mobile number</label>
+    <input id="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" aria-describedby="number-error">
+    <div class="error" id="number-error" role="alert"></div>
+    <div class="row"><button name="app" value="sms">Send OTP by SMS</button><button class="quiet" name="app" value="whatsapp">Send OTP on WhatsApp</button></div>
+  </form>
+  <form id="otp-step" novalidate hidden>
+    <h1>Enter your OTP</h1>
+    <p>Sent to <strong id="sent-to"></strong></p>
+    <label for="otp">6-digit OTP</label>
+    <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="otp-error">
+    <div class="error" id="otp-error" role="alert"></div>
+    <div class="row"><button>Log in</button><button class="quiet" type="button" id="change">Change number</button></div>
+  </form>
+  <section id="done" hidden>
+    <h1 tabindex="-1">You are logged in</h1>
+    <p>Welcome, <strong id="who"></strong></p>
+    <button type="button" id="logout">Log out</button>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let mobile = '';
+const spaced = (n) => `${n.slice(0, 5)} ${n.slice(5)}`;
+function step(name) {
+  for (const id of ['number-step', 'otp-step', 'done']) $(id).hidden = id !== name;
+  $('number-error').textContent = $('otp-error').textContent = '';
+  ({ 'number-step': $('mobile'), 'otp-step': $('otp'), done: $('done').querySelector('h1') })[name].focus();
+}
+async function post(url, data, errorId) {
+  $(errorId).textContent = '';
+  try {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const result = await response.json();
+    if (response.ok) return result;
+    $(errorId).textContent = result.message;
+  } catch { $(errorId).textContent = 'The website is not running. Start it again in the terminal.'; }
+}
+$('number-step').onsubmit = async (event) => {
+  event.preventDefault();
+  const result = await post('/send-otp', { mobile: $('mobile').value, app: event.submitter?.value ?? 'sms' }, 'number-error');
+  if (!result) return;
+  mobile = result.mobile;
+  $('sent-to').textContent = spaced(mobile);
+  $('otp').value = '';
+  step('otp-step');
+};
+$('otp-step').onsubmit = async (event) => {
+  event.preventDefault();
+  const result = await post('/login', { mobile, otp: $('otp').value }, 'otp-error');
+  if (!result) return;
+  $('who').textContent = spaced(result.mobile);
+  step('done');
+};
+$('change').onclick = () => step('number-step');
+$('logout').onclick = () => { $('mobile').value = ''; step('number-step'); };
+</script>
+</body>
+</html>
