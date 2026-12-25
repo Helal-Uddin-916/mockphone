@@ -1,16 +1,26 @@
 // Checks that a call which MockPhone cannot catch is stopped, and never reaches the real service.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { test } from 'node:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sendsMessages } from '../src/services/hosts.js';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 // The guard is a second safety: if MockPhone fails here, the test still calls nobody.
 const guard = new URL('./projects/guard.js', import.meta.url).href;
-const run = (code) => spawnSync(process.execPath, [file('../src/cli.js'), process.execPath, '--input-type=module', '-e', code], {
-  encoding: 'utf8', timeout: 15_000, env: { ...process.env, MOCKPHONE_PORT: '4770', NODE_OPTIONS: `--import=${guard}` },
-});
+const folder = mkdtempSync(path.join(os.tmpdir(), 'mockphone-missed-'));
+after(() => rmSync(folder, { recursive: true, force: true }));
+// The code goes into a file, because a command on Windows ends at the first new line.
+function run(code) {
+  const program = path.join(folder, 'program.mjs');
+  writeFileSync(program, code);
+  return spawnSync(process.execPath, [file('../src/cli.js'), process.execPath, program], {
+    encoding: 'utf8', timeout: 15_000, env: { ...process.env, MOCKPHONE_PORT: '4770', NODE_OPTIONS: `--import=${guard}` },
+  });
+}
 
 test('calls that are not caught are stopped with a clear message', () => {
   const { stdout, stderr } = run(`
