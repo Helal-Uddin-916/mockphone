@@ -4,14 +4,17 @@
 import http from 'node:http';
 import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
+import { isFromThisComputer, isLocal, rulesAllowPhone } from './pages.js';
 import { HOSTS } from './services/hosts.js';
 
 const port = Number(process.env.MOCKPHONE_PORT);
 const SERVICES = new Set(HOSTS);
+const PHONE_PATH = '/__mockphone/';
 
 if (port && process.env.NODE_ENV !== 'production') {
   catchMessages();
   showPhoneOnPages();
+  bringPhoneToWebsite();
   syncBuiltinESMExports();
 }
 
@@ -45,11 +48,11 @@ function catchMessages() {
 }
 
 function showPhoneOnPages() {
-  const tag = Buffer.from(`\n<script src="http://127.0.0.1:${port}/mockphone.js" defer></script>\n`);
+  const tag = Buffer.from(`\n<script src="${PHONE_PATH}mockphone.js" defer></script>\n`);
   const { write, end, writeHead } = http.ServerResponse.prototype;
   const wanted = Symbol('mockphone');
+  let told = false;
 
-  const isLocal = (host = '') => /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.localhost)(:\d+)?$/.test(host);
   const isPage = (type, encoding) => /^text\/html/i.test(String(type ?? '')) && !encoding;
   // Decides once per page, just before its headers leave, because the page becomes a little longer.
   const prepare = (res, passed) => {
@@ -60,6 +63,11 @@ function showPhoneOnPages() {
     };
     const { method, headers } = res.req ?? {};
     res[wanted] = method === 'GET' && ['document', undefined].includes(headers?.['sec-fetch-dest']) && isLocal(headers?.host) && isPage(find('content-type'), find('content-encoding'));
+    if (res[wanted] && !rulesAllowPhone(find('content-security-policy'), headers.host)) {
+      res[wanted] = false;
+      if (!told) console.log(`  MockPhone: the security rules of ${res.req.url} do not allow the phone on the page. See your messages here: http://localhost:${port}`);
+      told = true;
+    }
     const length = Number(find('content-length'));
     if (!res[wanted] || !length) return;
     const key = Object.keys(passed ?? {}).find((k) => k.toLowerCase() === 'content-length');
@@ -86,4 +94,54 @@ function showPhoneOnPages() {
     const body = chunk === undefined || chunk === null ? Buffer.alloc(0) : Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding);
     return end.call(this, Buffer.concat([body, tag]), undefined, done);
   };
+}
+
+// The phone's own files come through your website's address, so normal security rules allow them.
+function bringPhoneToWebsite() {
+  const { request: realRequest } = http;
+  const files = new Set(['mockphone.js', 'events', 'clear']);
+  const open = new Map(); // answers that are still open -> the server they belong to
+
+  const bring = (req, res, server) => {
+    const file = req.url.slice(PHONE_PATH.length).split('?')[0];
+    if (!files.has(file) || !isFromThisComputer(req)) return res.writeHead(403).end();
+    const up = realRequest({ host: '127.0.0.1', port, method: req.method, path: `/${file}`, headers: { ...req.headers, host: `127.0.0.1:${port}` } }, (down) => {
+      res.writeHead(down.statusCode, down.headers);
+      down.on('error', () => res.destroy());
+      down.pipe(res);
+    });
+    up.on('error', () => res.destroy());
+    open.set(res, server);
+    res.on('close', () => { open.delete(res); up.destroy(); });
+    req.pipe(up);
+  };
+
+  // A compressed page cannot be extended, and a page from the browser's memory has no phone.
+  // So pages are asked for complete and uncompressed. Only real pages: images and data are untouched.
+  const askForPlainPage = (req) => {
+    const { 'sec-fetch-dest': dest, accept = '' } = req.headers;
+    if (req.method !== 'GET' || !(dest === 'document' || (!dest && accept.includes('text/html')))) return;
+    const skip = ['accept-encoding', 'if-none-match', 'if-modified-since'];
+    for (const name of skip) delete req.headers[name];
+    req.rawHeaders = req.rawHeaders.filter((_, i, all) => !skip.includes(all[i - (i % 2)].toLowerCase()));
+  };
+
+  for (const { prototype } of [http.Server, https.Server]) {
+    const { emit, close } = prototype;
+    prototype.emit = function (name, req, res, ...rest) {
+      if (name === 'request' && isLocal(req.headers.host)) {
+        if (req.url.startsWith(PHONE_PATH)) {
+          bring(req, res, this);
+          return true;
+        }
+        askForPlainPage(req);
+      }
+      return emit.call(this, name, req, res, ...rest);
+    };
+    // An open phone must not stop your server from closing, for example when it restarts after a change.
+    prototype.close = function (...args) {
+      for (const [res, server] of open) if (server === this) res.destroy();
+      return close.apply(this, args);
+    };
+  }
 }

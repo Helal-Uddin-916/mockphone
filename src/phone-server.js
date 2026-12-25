@@ -3,6 +3,7 @@ import http from 'node:http';
 import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { isLocal } from './pages.js';
 import { reply } from './services/shared.js';
 import { twilioMessages } from './services/twilio-messages.js';
 import { twilioVerify } from './services/twilio-verify.js';
@@ -21,7 +22,6 @@ function deliver(message) {
   console.log(`  MockPhone: ${message.app === 'sms' ? 'SMS' : 'WhatsApp'} to ${message.to}`);
 }
 
-const isLocal = (host = '') => /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.localhost)(:\d+)?$/.test(host);
 const page = '<!doctype html><html lang="en" data-mockphone="page"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MockPhone</title><body><script src="/mockphone.js"></script></body></html>';
 
 async function handle(req, res) {

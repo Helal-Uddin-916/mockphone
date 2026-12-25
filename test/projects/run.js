@@ -1,0 +1,156 @@
+// The slow test: makes small real projects, starts them with MockPhone and logs in with a real browser.
+// It needs the internet (to install the projects) and Chrome. Run it with: npm run test:projects
+// Only one project: npm run test:projects -- next     Another browser: MOCKPHONE_BROWSER=/path/to/chromium
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { projects } from './projects.js';
+
+const windows = process.platform === 'win32';
+const cli = fileURLToPath(new URL('../../src/cli.js', import.meta.url));
+const guard = new URL('./guard.js', import.meta.url).href;
+const wanted = process.argv[2]?.toLowerCase() ?? '';
+const folder = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mockphone-projects-')));
+
+function install(cwd) {
+  const { status, stdout, stderr } = spawnSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], { cwd, shell: windows, encoding: 'utf8' });
+  if (status !== 0) throw new Error(`npm install failed:\n${stdout}${stderr}`);
+}
+
+async function make(name, files) {
+  const cwd = path.join(folder, name.toLowerCase().replace(/[^a-z]+/g, '-'));
+  for (const [file, text] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(cwd, file)), { recursive: true });
+    await writeFile(path.join(cwd, file), text);
+  }
+  install(cwd);
+  return cwd;
+}
+
+const freePort = () => new Promise((resolve) => {
+  const server = net.createServer().listen(0, () => {
+    const { port } = server.address();
+    server.close(() => resolve(port));
+  });
+});
+
+async function start(cwd) {
+  const [port, apiPort, phonePort] = [await freePort(), await freePort(), await freePort()];
+  const env = { ...process.env, PORT: port, API_PORT: apiPort, MOCKPHONE_PORT: phonePort, NODE_OPTIONS: `--import=${guard}`, NEXT_TELEMETRY_DISABLED: '1' };
+  for (const name of Object.keys(env)) if (/^((https?|all)_proxy|node_env)$/i.test(name)) delete env[name];
+  const child = spawn(process.execPath, [cli, 'npm', 'run', 'dev'], { cwd, env, detached: !windows });
+  const project = { url: `http://localhost:${port}`, output: '' };
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => { project.output += data; });
+  project.stop = () => {
+    if (windows) spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']);
+    else try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it already stopped */ }
+  };
+  for (let i = 0; i < 240; i++) {
+    const ready = await fetch(project.url, { signal: AbortSignal.timeout(30_000) }).then((response) => response.ok, () => false);
+    if (ready) return project;
+    if (child.exitCode !== null) break;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  project.stop();
+  throw new Error(`The project did not start:\n${project.output}`);
+}
+
+async function openBrowser() {
+  await writeFile(path.join(folder, 'package.json'), '{"private":true,"dependencies":{"playwright-core":"^1.60.0"}}');
+  install(folder);
+  const { chromium } = createRequire(path.join(folder, 'package.json'))('playwright-core');
+  if (process.env.MOCKPHONE_BROWSER) return chromium.launch({ executablePath: process.env.MOCKPHONE_BROWSER });
+  return chromium.launch({ channel: 'chrome' }).catch((error) => {
+    throw new Error(`Chrome could not start. Install Google Chrome, or set MOCKPHONE_BROWSER to another Chromium browser.\n${error.message}`);
+  });
+}
+
+/** Opens the page, sends an OTP, clicks "Use code" and logs in. */
+async function login(browser, project) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(project.url);
+    await page.locator('mock-phone .open').waitFor();
+    await page.click('#send');
+    await page.locator('mock-phone .use').last().click();
+    const code = (await page.locator('mock-phone .text').last().textContent()).match(/\d{6}/)[0];
+    assert.equal(await page.inputValue('input[name="otp"]'), code, '"Use code" fills the box');
+    assert.equal(await page.locator('mock-phone .phone').evaluate((phone) => getComputedStyle(phone).position), 'fixed', 'the phone has its styles');
+    await page.click('#login');
+    await page.getByText('Logged in').waitFor();
+    assert.deepEqual(errors, [], 'the browser shows no errors');
+    assert.doesNotMatch(project.output, /STOPPED: a real call/);
+  } finally {
+    await context.close();
+  }
+}
+
+/** Opens 8 tabs, like a developer who never closes any. Only the last one is looked at. */
+async function manyTabs(browser, project) {
+  const context = await browser.newContext();
+  try {
+    // An automatic browser says that every tab is looked at. So each tab is told when it is hidden.
+    await context.addInitScript(() => {
+      let hidden = false;
+      Object.defineProperty(document, 'hidden', { get: () => hidden });
+      window.look = (at) => { hidden = !at; document.dispatchEvent(new Event('visibilitychange')); };
+    });
+    const tabs = [];
+    for (let i = 0; i < 8; i++) {
+      await tabs.at(-1)?.evaluate(() => window.look(false));
+      const tab = await context.newPage();
+      await tab.goto(project.url, { timeout: 10_000 });
+      await tab.locator('mock-phone').waitFor({ state: 'attached', timeout: 10_000 });
+      tabs.push(tab);
+    }
+    await tabs[7].click('#send');
+    await tabs[7].locator('mock-phone .use').last().waitFor();
+    const text = await tabs[7].locator('mock-phone .text').last().textContent();
+    // Back to the first tab: it connects again and shows the message it missed.
+    assert.equal(await tabs[0].getByText(text).count(), 0, 'a hidden tab is not connected');
+    await tabs[7].evaluate(() => window.look(false));
+    await tabs[0].evaluate(() => window.look(true));
+    await tabs[0].getByText(text).waitFor({ timeout: 10_000 });
+  } finally {
+    await context.close();
+  }
+}
+
+let failed = 0;
+let browser;
+async function check(name, action) {
+  try {
+    await action();
+    console.log(`ok      ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`FAILED  ${name}\n${error.message}\n`);
+  }
+}
+
+try {
+  browser = await openBrowser();
+  for (const [name, files] of Object.entries(projects)) {
+    if (!name.toLowerCase().includes(wanted)) continue;
+    let project;
+    await check(`${name}: installs and starts`, async () => { project = await start(await make(name, files)); });
+    if (!project) continue;
+    await check(`${name}: the phone appears, an OTP arrives, "Use code" fills the box, no errors`, () => login(browser, project));
+    await check(`${name}: 8 open tabs still load`, () => manyTabs(browser, project));
+    if (process.env.MOCKPHONE_DEBUG) console.log(project.output);
+    project.stop();
+  }
+} finally {
+  await browser?.close();
+  await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+}
+process.exit(failed ? 1 : 0);

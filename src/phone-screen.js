@@ -2,13 +2,14 @@
 (() => {
   if (window.__mockphone) return;
   window.__mockphone = true;
-  const server = new URL(document.currentScript.src).origin;
+  const server = new URL('.', document.currentScript.src).href.replace(/\/$/, ''); // the folder that this file came from
   const ownPage = document.documentElement.dataset.mockphone === 'page';
 
   const host = document.createElement('mock-phone');
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `
-<style>
+  // Added this way, the styles also work on pages with strict style rules.
+  const styles = new CSSStyleSheet();
+  styles.replaceSync(`
 :host { all: initial; --shell: #252a36; --screen: #fff; --ink: #1b2030; --soft: #626a7d; --line: #e4e7ee; --bubble: #edeff4; --sms: #3547c4; --wall: #e6f1ea; --wa: #12694a; --card: #fff;
   color-scheme: light; font: 400 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
 @media (prefers-color-scheme: dark) {
@@ -47,7 +48,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
 .empty { margin: auto; text-align: center; color: var(--soft); padding: 0 12px; }
 .clear { padding: 11px; font-size: 13px; color: var(--soft); border-top: 1px solid var(--line); }
 .clear:hover { color: var(--ink); }
-</style>
+`);
+  root.adoptedStyleSheets = [styles];
+  root.innerHTML = `
 <button class="open" type="button" aria-label="Open virtual phone">
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></svg>
   <span class="count" hidden></span>
@@ -151,17 +154,38 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
   for (const tab of root.querySelectorAll('[role="tab"]')) tab.onclick = () => { app = tab.dataset.app; draw(); };
   $('.clear').onclick = () => fetch(`${server}/clear`, { method: 'POST' });
 
-  const events = new EventSource(`${server}/events`);
-  events.onmessage = ({ data }) => {
-    const update = JSON.parse(data);
-    if (update.all) {
-      messages = update.all;
-      return draw();
-    }
-    messages.push(update.add);
-    ({ to: number, app } = update.add);
+  const arrived = (message) => {
+    ({ to: number, app } = message);
     show(true);
   };
+
+  // Browsers allow only about 6 open connections to one website. So only the tab you look at stays connected.
+  let events = null;
+  let connectedBefore = false;
+  function connect() {
+    if (document.hidden) {
+      events?.close();
+      events = null;
+      return;
+    }
+    if (events) return;
+    events = new EventSource(`${server}/events`);
+    events.onmessage = ({ data }) => {
+      const update = JSON.parse(data);
+      if (update.add) {
+        messages.push(update.add);
+        return arrived(update.add);
+      }
+      const known = new Set(messages.map((message) => message.id));
+      const missed = connectedBefore && update.all.some((message) => !known.has(message.id));
+      connectedBefore = true;
+      messages = update.all;
+      if (missed) arrived(messages.at(-1)); // it came while this tab was hidden
+      else draw();
+    };
+  }
+  document.addEventListener('visibilitychange', connect);
+  connect();
 
   if (ownPage) {
     phone.classList.add('page');

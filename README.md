@@ -56,7 +56,8 @@ It follows [Twilio's rules](https://www.twilio.com/docs/verify/api): a code work
 - **Any 10-digit number works**, real or not, with or without +91. Every number gets its own phone.
 - **A wrong number gets the same error** that Twilio gives, so you can test that too.
 - **Keep the +91 in your code.** MockPhone works without it, but the real Twilio needs it. The terminal reminds you.
-- **The phone also has its own page** at `http://localhost:4000`.
+- **The phone also has its own page** at `http://localhost:4000`. If that port is busy, the terminal shows another one.
+- **Only the tab you look at is connected.** When you go back to another tab, it shows the messages it missed.
 
 ## On a live website
 
@@ -64,7 +65,7 @@ MockPhone is only for your own computer.
 
 - When `NODE_ENV` is `production`, it is off and your messages go to real phones.
 - The phone is added only to pages opened on `localhost`.
-- Other websites cannot read the messages.
+- Other websites cannot read the messages. Other computers on your network cannot read them either.
 
 Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to `production` there, your customers won't get their messages.
 
@@ -77,6 +78,19 @@ Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to 
 | WhatsApp Cloud API | Text and template messages | Buttons, pictures, delivery reports |
 
 If your project calls something that isn't copied yet, MockPhone returns an error that says so.
+
+### Tested projects
+
+The phone is tested in a real browser with these projects:
+
+- Next.js 16 (App Router, `next dev`)
+- Vite 8 with React, and the API in a separate Express server
+- Express 5 with helmet
+- NestJS 12
+
+### Pages with very strict security rules
+
+Some pages allow only scripts with a secret word, called a `nonce`. The phone cannot appear on those pages. Your messages are still caught: the terminal tells you, and you can read them on the phone's own page. If the rule is written in a `<meta>` tag instead of a header, the phone is missing too, but the terminal does not tell you.
 
 ## Try the example
 
@@ -92,6 +106,12 @@ This starts a small shop website. Open the address it shows, usually http://loca
 
 ```sh
 npm test
+```
+
+There is also a slow test. It makes the small projects from the list above in a temporary folder, starts them, and logs in with a real browser. It needs the internet and Google Chrome:
+
+```sh
+npm run test:projects
 ```
 
 ## License
