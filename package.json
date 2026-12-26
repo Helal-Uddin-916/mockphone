@@ -1,7 +1,7 @@
 {
   "name": "mockphone",
   "version": "1.3.0",
-  "description": "A pretend phone on your screen, so you can test SMS and WhatsApp OTP logins without a real phone or real messages.",
+  "description": "Test what happens when an SMS or WhatsApp OTP is late or never comes, without sending a real message. For Node.js.",
   "type": "module",
   "bin": { "mockphone": "src/cli.js" },
   "exports": {

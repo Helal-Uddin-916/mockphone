@@ -1,10 +1,10 @@
 # MockPhone
 
-**A pretend phone on your screen, so you can test OTP logins without a real phone or real messages.**
+**Test what happens when an OTP is late or never comes, without sending a real SMS.**
 
-An OTP is the code that a website sends to your phone when you log in. If you build such a login, you test it again and again: send a real message, pick up your phone, wait, type the code.
+An OTP is the code that a website sends to your phone when you log in. A real SMS shows you that your login works on a good day. But what does your customer see when the code comes late, or never?
 
-With MockPhone, the code appears at once on a phone in the corner of your page. One click fills it in.
+MockPhone puts a pretend phone in the corner of your page. The code appears there at once, and one click fills it in. You can also choose that it comes late or never.
 
 ![Typing a phone number on a login page. A virtual phone slides up with the OTP, one click fills it in, and the login works.](docs/phone.gif)
 
@@ -12,12 +12,14 @@ With MockPhone, the code appears at once on a phone in the corner of your page. 
 
 ## Why use it?
 
-- **No real phone.** The phone is on your page.
-- **No cost.** Test messages are not really sent, and you need no paid account.
+- **Test what goes wrong**, like an OTP that comes late or never. That is hard to do with a real SMS.
+- **Start before your SMS account is ready.** Test messages are not really sent, so you need no paid account.
+- **Use any number.** Invented numbers and other countries work too.
 - **No waiting and no typing.** One click fills in the OTP.
-- **Test what goes wrong**, like an OTP that comes late or never.
 - **Your tests and AI coding tools can log in too.** They read the OTP from the phone.
 - **Your code for sending stays the same.** MockPhone has no dependencies.
+
+Before you go live, still send one real message as a last check.
 
 It is for Node.js projects that use Twilio, Twilio Verify, MSG91, the WhatsApp Cloud API or OpenWA-OTP. It does not work with login services like Firebase and Supabase, or with email. See [what works, and what does not](#what-works-and-what-does-not).
 
