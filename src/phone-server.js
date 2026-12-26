@@ -139,13 +139,13 @@ const inUse = (port) => new Promise((resolve) => {
 
 /** Starts on the wanted port, or on the next free one. "own" are the services from the config file. */
 export async function startPhone(port, own = []) {
-  for (const service of own) services.set(service.host, custom(service));
+  for (const service of own) services.set(service.host, service.answer ?? custom(service));
   const server = http.createServer((req, res) => handle(req, res).catch((error) => {
     console.error('  MockPhone error:', error.message);
     if (!res.headersSent) reply(res, 500, { message: error.message });
   }));
   for (let tries = 0; tries < 20; tries++, port++) {
-    if (await inUse(port)) continue;
+    if (services.has(`localhost:${port}`) || await inUse(port)) continue;
     const started = await new Promise((resolve, reject) => {
       server.once('error', (error) => (error.code === 'EADDRINUSE' ? resolve(false) : reject(error)));
       server.listen(port, '127.0.0.1', () => resolve(true));

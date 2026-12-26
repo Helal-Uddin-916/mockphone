@@ -25,7 +25,7 @@ Settings:
   MOCKPHONE_PORT   the port of the phone's own page (normally 4000)
   NODE_ENV         MockPhone is off when this is "production"
 
-Your own SMS company: describe it in mockphone.config.mjs, see the README.
+OpenWA-OTP or your own SMS company: describe it in mockphone.config.mjs, see the README.
 
 More: https://github.com/Helal-Uddin-916/mockphone`);
   process.exit();

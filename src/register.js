@@ -8,7 +8,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import net from 'node:net';
 import tls from 'node:tls';
 import { isFromThisComputer, isLocal, rulesAllowPhone } from './pages.js';
-import { HOSTS, sendsMessages } from './services/hosts.js';
+import { HOSTS, sendsMessages, serviceName } from './services/hosts.js';
 
 const port = Number(process.env.MOCKPHONE_PORT);
 const own = (process.env.MOCKPHONE_HOSTS ?? '').split(',').filter(Boolean); // from mockphone.config.mjs
@@ -33,7 +33,7 @@ function catchMessages() {
       const [first, second] = args;
       const url = typeof first === 'string' ? new URL(first) : first instanceof URL ? first : null;
       const options = url ? (typeof second === 'object' ? second : {}) : first;
-      const host = url?.hostname ?? options?.hostname ?? options?.host;
+      const host = serviceName(url?.hostname ?? options?.hostname ?? options?.host ?? 'localhost', (url ? url.port : options?.port) || (url?.protocol === 'https:' || module === https ? 443 : 80));
       if (!SERVICES.has(host)) return realRequest.apply(this, args);
       const path = url ? url.pathname + url.search : (options.path ?? '/');
       const onResponse = args.find((arg) => typeof arg === 'function');
@@ -49,8 +49,9 @@ function catchMessages() {
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, 'http://localhost');
-    if (!SERVICES.has(url.hostname)) return realFetch(input, init);
-    const target = `http://127.0.0.1:${port}${phonePath(url.hostname, url.pathname + url.search)}`;
+    const host = serviceName(url.hostname, url.port || (url.protocol === 'https:' ? 443 : 80));
+    if (!SERVICES.has(host)) return realFetch(input, init);
+    const target = `http://127.0.0.1:${port}${phonePath(host, url.pathname + url.search)}`;
     return realFetch(input instanceof Request ? new Request(target, input) : target, init);
   };
 }
@@ -62,7 +63,9 @@ function stopMissedCalls() {
     const realConnect = module[name];
     module[name] = function connect(...args) {
       const options = args.find((arg) => arg && typeof arg === 'object');
-      const host = [options?.servername, options?.host, args.find((arg) => typeof arg === 'string')].find(isService);
+      const text = args.find((arg) => typeof arg === 'string');
+      const to = options?.port ?? args[0];
+      const host = [options?.servername, options?.host, text, !options?.host && !text && 'localhost'].map((one) => one && serviceName(one, to)).find(isService);
       if (!host) return realConnect.apply(this, args);
       const why = `MockPhone stopped a call to ${host}, so no real message is sent. It cannot show this message, because the call was not made with fetch, node:http or node:https${SERVICES.has(host) ? '' : ', or it goes to another region'}.`;
       console.error(`  ${why}`);

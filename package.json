@@ -1,6 +1,6 @@
 {
   "name": "mockphone",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A virtual phone for testing SMS and WhatsApp OTPs while you build. No code changes, no paid account.",
   "type": "module",
   "bin": { "mockphone": "src/cli.js" },
@@ -12,7 +12,7 @@
   "engines": { "node": ">=20.6" },
   "scripts": {
     "dev": "npm install --prefix example --no-audit --no-fund && npm run dev --prefix example",
-    "test": "node --test test/mockphone.test.js test/twilio-verify.test.js test/pages.test.js test/numbers.test.js test/wait-for-otp.test.js test/problems.test.js test/msg91.test.js test/site.test.js test/missed.test.js test/cli.test.js test/text.test.js test/config.test.js",
+    "test": "node --test test/mockphone.test.js test/twilio-verify.test.js test/pages.test.js test/numbers.test.js test/wait-for-otp.test.js test/problems.test.js test/msg91.test.js test/site.test.js test/missed.test.js test/cli.test.js test/text.test.js test/config.test.js test/openwa-otp.test.js",
     "site": "node -e \"fs.copyFileSync('src/phone-screen.js', 'site/phone.js')\"",
     "prepublishOnly": "npm test",
     "test:projects": "node test/projects/run.js"
@@ -20,7 +20,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/Helal-Uddin-916/mockphone.git" },
   "homepage": "https://github.com/Helal-Uddin-916/mockphone#readme",
   "bugs": "https://github.com/Helal-Uddin-916/mockphone/issues",
-  "keywords": ["otp", "sms", "whatsapp", "twilio", "twilio-verify", "msg91", "testing", "mock", "localhost"],
+  "keywords": ["otp", "sms", "whatsapp", "twilio", "twilio-verify", "msg91", "openwa-otp", "testing", "mock", "localhost"],
   "author": "Helal-Uddin-916",
   "license": "MIT"
 }

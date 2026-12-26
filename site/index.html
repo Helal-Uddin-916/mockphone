@@ -86,6 +86,7 @@ npx mockphone npm run dev</pre><button type="button" id="copy">Copy</button></di
     <dt>Twilio</dt><dd>SMS and WhatsApp messages, with signed delivery reports</dd>
     <dt>Twilio Verify</dt><dd>Sending and checking OTPs by SMS and WhatsApp</dd>
     <dt>MSG91</dt><dd>Sending, checking and sending again by SMS, and Flow SMS</dd>
+    <dt>OpenWA-OTP</dt><dd>Sending and checking OTPs</dd>
     <dt>WhatsApp Cloud API</dt><dd>Text and template messages</dd>
   </dl>
   <p style="margin-top:16px">It is tested with Next.js, Vite, Express and NestJS.</p>
@@ -106,7 +107,7 @@ const otp = await waitForOtp('+919876543210', { after: start });</pre>
     <li>It is only for your own computer. On a live website it stays off when <code>NODE_ENV</code> is <code>production</code>.</li>
   </ul>
 </main>
-<footer>MockPhone is free and open source, under the MIT license. It is not made by or connected to Twilio, MSG91, Meta or WhatsApp.</footer>
+<footer>MockPhone is free and open source, under the MIT license. It is not made by or connected to Twilio, MSG91, OpenWA-OTP, Meta or WhatsApp.</footer>
 <script src="demo.js"></script>
 <script src="phone.js"></script>
 </body>

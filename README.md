@@ -10,7 +10,7 @@
 
 **[Try the phone in your browser](https://helal-uddin-916.github.io/mockphone/)**, without installing anything.
 
-It works with Node.js projects that use Twilio, Twilio Verify, MSG91 or the WhatsApp Cloud API.
+It works with Node.js projects that use Twilio, Twilio Verify, MSG91, OpenWA-OTP or the WhatsApp Cloud API.
 
 ## Start in 30 seconds
 
@@ -116,6 +116,41 @@ It follows [MSG91's rules](https://docs.msg91.com/otp), and they are not the sam
 - A wrong or old OTP still has status 200. Look at `type`, not at the status.
 
 The text of your templates is in your MSG91 account, so the phone cannot show it. It shows a simple text with the OTP and your values.
+
+### OpenWA-OTP
+
+[OpenWA-OTP](https://github.com/UmangSattawan/OpenWA-OTP) sends real OTPs from your own WhatsApp number. With MockPhone you can build and test your login without sending any, so your tests don't put your number at risk.
+
+Your project calls it like always:
+
+```js
+const call = (action, data) => fetch(`${process.env.OPENWA_URL}/api/v1/apps/my-app/${action}`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.OPENWA_KEY },
+  body: JSON.stringify(data),
+});
+
+await call('send-otp', { phone: '919876543210' });
+
+const answer = await call('verify-otp', { phone: '919876543210', otp });
+const { verified } = await answer.json(); // true or false
+```
+
+You run OpenWA-OTP yourself, so MockPhone must know its address. Write the same address in a file `mockphone.config.mjs`, in the folder where you start your project:
+
+```js
+export default {
+  openwaOtp: { url: 'http://localhost:3001' }, // or 'https://otp.example.com'
+};
+```
+
+You don't need to start OpenWA-OTP, and any API key works. MockPhone answers [like OpenWA-OTP](https://github.com/UmangSattawan/OpenWA-OTP/blob/main/src/index.js): a code works once and for 5 minutes, the 6th wrong try is refused, and a new code for the same number needs 60 seconds.
+
+If you changed these settings in OpenWA-OTP, or if your automatic tests can't wait, add them next to `url`: `otpLength: 4`, `otpTtlSeconds: 600`, `recipientCooldownSeconds: 0`.
+
+- **Only calls from your Node.js code are caught.** A call from the browser goes to the real OpenWA-OTP. Your API key must not be in the browser anyway.
+- MockPhone catches every call to this address. Use the address of OpenWA-OTP only, not the one of your own website.
+- The phone shows a simple text, because your real text is in your OpenWA-OTP dashboard.
 
 ## Test a problem
 
@@ -273,6 +308,7 @@ Don't use the `mockphone` command on a live server. If `NODE_ENV` is not set to 
 | Twilio | Sending SMS and WhatsApp messages, delivery reports | `read` reports, reading or changing a sent message, calls |
 | Twilio Verify | Sending and checking OTPs by SMS and WhatsApp | OTPs by call and email |
 | MSG91 | OTP: send, check and send again by SMS. Flow SMS | OTPs by voice call, SMS for a later time, the OTP widget, WhatsApp, email |
+| OpenWA-OTP | Sending and checking OTPs | Its dashboard, its limit of requests in 15 minutes |
 | WhatsApp Cloud API | Text and template messages | Buttons, pictures, delivery reports |
 
 If your project calls something that isn't copied yet, MockPhone returns an error that says so.
@@ -318,7 +354,7 @@ This starts a small shop website. Open the address it shows, usually http://loca
 - You want to change something: [CONTRIBUTING.md](CONTRIBUTING.md).
 - You found a security problem: [SECURITY.md](SECURITY.md).
 
-MockPhone is not made by or connected to Twilio, MSG91, Meta or WhatsApp.
+MockPhone is not made by or connected to Twilio, MSG91, OpenWA-OTP, Meta or WhatsApp.
 
 ## License
 
