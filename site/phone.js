@@ -145,6 +145,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     part('p', 'time', clock(message.time));
     // Only an SMS whose real text is known has "parts".
     if (message.parts > 1) part('p', 'hint', `Counts as ${message.parts} SMS${message.because ? `, because of “${message.because}”` : ', because it is long'}`);
+    if (message.note) part('p', 'hint bad', message.note);
     if (message.autofill?.wrong) part('p', 'hint bad', 'Phones cannot read the autofill line. The last line must be like: @example.com #123456');
     else if (message.autofill) part('p', 'hint', `The autofill line is right, for ${message.autofill.host}`);
     const { code } = message;

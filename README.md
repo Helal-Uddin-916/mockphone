@@ -16,6 +16,7 @@ With MockPhone, the code appears at once on a phone in the corner of your page. 
 - **No cost.** Test messages are not really sent, and you need no paid account.
 - **No waiting and no typing.** One click fills in the OTP.
 - **Test what goes wrong**, like an OTP that comes late or never.
+- **Your tests and AI coding tools can log in too.** They read the OTP from the phone.
 - **Your code for sending stays the same.** MockPhone has no dependencies.
 
 It is for Node.js projects that use Twilio, Twilio Verify, MSG91, the WhatsApp Cloud API or OpenWA-OTP. It does not work with login services like Firebase and Supabase, or with email. See [what works, and what does not](#what-works-and-what-does-not).
@@ -123,7 +124,30 @@ It follows [MSG91's rules](https://docs.msg91.com/otp), and they are not the sam
 - "Send again" sends the same OTP, at most 2 times.
 - A wrong or old OTP still has status 200. Look at `type`, not at the status.
 
-The text of your templates is in your MSG91 account, so the phone cannot show it. It shows a simple text with the OTP and your values.
+The text of your templates is in your MSG91 account, so the phone shows a simple text with the OTP and your values.
+
+#### Check your MSG91 templates
+
+MSG91 can answer `success` and the SMS still never arrives, because a value does not fit the template. You can find some of these mistakes before you go live. Copy the text of your templates from MSG91 into a file `mockphone.config.mjs`, in the folder where you start your project:
+
+```js
+export default {
+  msg91: {
+    templates: {
+      'your-template-id': 'Your MyShop OTP is ##OTP##. Valid for ##minutes## minutes.',
+    },
+  },
+};
+```
+
+The phone then shows the real text, and tells you when:
+
+- a value is missing or empty
+- a name is written differently, like `Minutes` and `minutes`. For MSG91 [these are two names](https://docs.msg91.com/sms/send-sms)
+- a value has [more than 40 characters](https://msg91.com/help/dlt-registration-in-india/error-description-sms-not-matched-with-dlt-template)
+- the SMS is so long that it counts as 2 or more
+
+It cannot see your MSG91 account. So it does not know if your template is approved, or if the text in the file is still the same.
 
 ### OpenWA-OTP
 
@@ -233,6 +257,32 @@ Other tools can read the messages as JSON, newest first. You can leave out `to` 
 curl "http://localhost:4000/messages?to=+919876543210&app=sms"
 ```
 
+### AI coding tools
+
+AI tools like Claude Code and Cursor can open your page in a browser, but they stop at the OTP, because they have no phone. MockPhone can give them one. It uses [MCP](https://modelcontextprotocol.io), the common way to connect tools to an AI.
+
+In Claude Code, run this in your project:
+
+```sh
+claude mcp add mockphone -- npx mockphone mcp
+```
+
+For other tools, add this to their MCP settings:
+
+```json
+{ "mcpServers": { "mockphone": { "command": "npx", "args": ["mockphone", "mcp"] } } }
+```
+
+Start your project with `npx mockphone` as always, and ask the AI, for example: "Test the login with +919876543210. Also check what happens when the OTP never arrives."
+
+| Tool | What the AI can do |
+| --- | --- |
+| `get_otp` | Get the newest OTP of a phone number, or wait for it |
+| `read_messages` | Read the last 20 messages |
+| `test_problem` | Make OTPs late or lost, or switch the phone off |
+
+The AI needs its own browser tool to click on your page. It sees only the messages on the virtual phone. If MockPhone does not use port 4000, set `MOCKPHONE_PORT` for the MCP server too.
+
 ### Messages without an OTP
 
 `waitForMessage` waits for any message, like "Your order is on its way", and returns all of it:
@@ -279,7 +329,7 @@ The phone tells you two things that you normally see only later:
 - **Is it more than one SMS?** A normal SMS has 160 characters. One special character, like `₹` or an emoji, makes it [only 70](https://www.twilio.com/docs/glossary/what-sms-character-limit). A longer text counts as 2 or more SMS, and costs more. The phone shows how many, and which character is the reason.
 - **Can a phone fill in the OTP safely?** Then the last line of the SMS must be like `@example.com #123456`, with [these rules](https://wicg.github.io/sms-one-time-codes/). The phone says if the line is wrong.
 
-It checks only an SMS whose real text it knows: Twilio messages and your own SMS company. The autofill line is checked in every SMS.
+It checks only an SMS whose real text it knows: Twilio messages, MSG91 templates from your config file, and your own SMS company. The autofill line is checked in every SMS.
 
 ## Good to know
 
@@ -330,7 +380,7 @@ If your project calls something that isn't copied yet, MockPhone returns an erro
 - **Some ways of calling.** `fetch`, `node:https` and libraries that use them are caught, like `twilio` and `axios`. MockPhone cannot show messages sent with HTTP/2, the `undici` package or a Twilio region. It stops these calls with an error, so they are not really sent. Calls through a company proxy are not fully tested.
 - **Checking if a number exists.** Only the length and the start of a number are checked.
 - **Real delivery.** It cannot tell you if a phone company would block your message, or if your account is set up right. Send one real message before you go live.
-- **The text of your templates**, because it is saved in your Twilio, MSG91 or WhatsApp account.
+- **The text of your templates**, because it is saved in your Twilio, MSG91 or WhatsApp account. For MSG91 you can [add it yourself](#check-your-msg91-templates).
 
 ### Tested projects
 

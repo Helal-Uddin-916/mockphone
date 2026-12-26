@@ -6,7 +6,8 @@ import { fullNumber, notYet, reply } from './shared.js';
 
 const MINUTE = 60_000;
 const MAX_RETRIES = 2;
-const pending = new Map(); // auth key + phone number -> { code, until, retries, text }
+const MAX_VALUE = 40;
+const pending = new Map(); // auth key + phone number -> { code, until, retries, message }
 
 const requestId = () => randomBytes(12).toString('hex');
 const good = (res, more) => reply(res, 200, { type: 'success', ...more });
@@ -31,12 +32,43 @@ function setting(query, name, normal, min, max) {
   return value;
 }
 
+/**
+ * Puts the values into the text of a template. MSG91 answers "success" also when they do not fit, and then the SMS may never arrive.
+ * Names are case sensitive: https://docs.msg91.com/sms/send-sms
+ * A value has at most 40 characters: https://msg91.com/help/dlt-registration-in-india/error-description-sms-not-matched-with-dlt-template
+ */
+export function fillTemplate(template, values) {
+  const wrong = [];
+  const text = template.replace(/##([^#]+)##/g, (whole, name) => {
+    const value = Object.hasOwn(values, name) ? String(values[name] ?? '') : '';
+    if (value.length > MAX_VALUE) wrong.push(`${name} has ${value.length} characters, but MSG91 allows ${MAX_VALUE}.`);
+    if (value) return value;
+    const twin = Object.keys(values).find((one) => one !== name && one.toLowerCase() === name.toLowerCase());
+    if (twin) wrong.push(`${whole} got no value. Your code sends "${twin}", but capital and small letters must be the same.`);
+    else if (Object.hasOwn(values, name)) wrong.push(`${whole} got an empty value.`);
+    else wrong.push(`${whole} got no value. Your code sends: ${Object.keys(values).join(', ') || 'nothing'}.`);
+    return whole;
+  });
+  return { text, note: wrong.length ? `The real SMS may not arrive. ${[...new Set(wrong)].join(' ')}` : null };
+}
+
+/** The message for the phone: with the real text if the template is in the config file, or else with a simple one. */
+function write(templates, id, values, simple) {
+  if (!Object.hasOwn(templates, id)) {
+    if (Object.keys(templates).length) console.log(`  MockPhone: the MSG91 template "${id}" is not in your config file, so the phone shows a simple text`);
+    return { text: simple };
+  }
+  const { text, note } = fillTemplate(templates[id], values);
+  if (note) console.log(`  MockPhone: MSG91 template "${id}": ${note}`);
+  return { text, realText: true, ...(note && { note }) };
+}
+
 const parse = (body) => {
   try { return JSON.parse(body || '{}') ?? {}; } catch { return {}; }
 };
 
 // https://docs.msg91.com/otp/sendotp
-function send(res, key, query, body, deliver) {
+function send(res, key, query, body, deliver, templates) {
   if (!key) return noKey(res);
   const mobile = query.get('mobile');
   const to = read(mobile);
@@ -46,13 +78,14 @@ function send(res, key, query, body, deliver) {
   const length = setting(query, 'otp_length', 4, 4, 9);
   const minutes = setting(query, 'otp_expiry', 15, 1, 10_080);
   const code = query.get('otp') || String(randomInt(10 ** length)).padStart(length, '0');
-  // The real text is in your MSG91 account, so the phone shows a simple one with your values.
-  const values = Object.entries(parse(body)).map(([name, value]) => `${name}: ${value}`);
-  const text = `Your OTP is ${code}.${values.length ? ` (${values.join(', ')})` : ''}`;
+  // The real text is in your MSG91 account. Without the config file, the phone shows a simple one with your values.
+  const values = parse(body);
+  const list = Object.entries(values).map(([name, value]) => `${name}: ${value}`);
+  const message = write(templates, query.get('template_id'), { ...values, OTP: code }, `Your OTP is ${code}.${list.length ? ` (${list.join(', ')})` : ''}`);
   // Not documented: what happens to an older code. Here the newest code counts.
-  pending.set(`${key} ${to}`, { code, until: Date.now() + minutes * MINUTE, retries: 0, text });
+  pending.set(`${key} ${to}`, { code, until: Date.now() + minutes * MINUTE, retries: 0, message });
   remind(mobile, to);
-  deliver({ app: 'sms', to, from: 'MSG91', text, code });
+  deliver({ app: 'sms', to, from: 'MSG91', ...message, code });
   good(res, { request_id: requestId() });
 }
 
@@ -82,12 +115,12 @@ function retry(req, res, key, query, deliver) {
   if (!one || Date.now() >= one.until) return bad(res, 'No OTP request found to retryotp');
   if (one.retries >= MAX_RETRIES) return bad(res, 'OTP retry count maxed out');
   one.retries += 1;
-  deliver({ app: 'sms', to, from: 'MSG91', text: one.text, code: one.code });
+  deliver({ app: 'sms', to, from: 'MSG91', ...one.message, code: one.code });
   good(res, { message: 'retry send successfully' });
 }
 
 // https://docs.msg91.com/sms/send-sms
-function flow(req, res, key, body, deliver) {
+function flow(req, res, key, body, deliver, templates) {
   if (!key) return noKey(res);
   const data = parse(body);
   if (!data.template_id) return bad(res, BAD_TEMPLATE);
@@ -105,19 +138,21 @@ function flow(req, res, key, body, deliver) {
     // The OTP is the value that looks like one. A name like "otp" or "code" wins.
     const codes = list.filter(([, value]) => /^\d{4,9}$/.test(value));
     const code = (codes.find(([name]) => /otp|code/i.test(name)) ?? codes[0])?.[1] ?? null;
-    const text = `Template "${data.template_id}"${list.length ? `\n${list.map(([name, value]) => `${name}: ${value}`).join('\n')}` : ''}`;
-    deliver({ app: 'sms', to, from: 'MSG91', text, code });
+    const simple = `Template "${data.template_id}"${list.length ? `\n${list.map(([name, value]) => `${name}: ${value}`).join('\n')}` : ''}`;
+    deliver({ app: 'sms', to, from: 'MSG91', ...write(templates, data.template_id, values, simple), code });
   }
   good(res, { message: requestId() });
 }
 
-export function msg91(req, res, path, body, deliver) {
+/** "templates" are { template id: text } from the config file. */
+export const msg91With = (templates) => (req, res, path, body, deliver) => {
   const { pathname, searchParams: query } = new URL(req.url, 'http://localhost');
   const key = req.headers.authkey || query.get('authkey');
   const call = `${req.method} ${pathname.slice(pathname.indexOf('/api/')).replace(/\/$/, '')}`;
-  if (call === 'POST /api/v5/otp') return send(res, key, query, body, deliver);
+  if (call === 'POST /api/v5/otp') return send(res, key, query, body, deliver, templates);
   if (call === 'GET /api/v5/otp/verify') return verify(res, key, query);
   if (call === 'GET /api/v5/otp/retry') return retry(req, res, key, query, deliver);
-  if (call === 'POST /api/v5/flow') return flow(req, res, key, body, deliver);
+  if (call === 'POST /api/v5/flow') return flow(req, res, key, body, deliver, templates);
   return notYet(req, res, `MSG91 ${path}`);
-}
+};
+export const msg91 = msg91With({});

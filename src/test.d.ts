@@ -25,6 +25,8 @@ export interface PhoneMessage {
   time: number;
   /** How many SMS this message counts as. Only for an SMS whose real text MockPhone knows. */
   parts?: number;
+  /** A mistake that can stop the real SMS. Only for MSG91 templates from your config file. */
+  note?: string;
 }
 
 /** Waits for a new message on the virtual phone, with or without an OTP, and returns all of it. */

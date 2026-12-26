@@ -93,7 +93,7 @@ npx mockphone npm run dev</pre><button type="button" id="copy">Copy</button></di
   <dl>
     <dt>Twilio</dt><dd>SMS and WhatsApp messages, with signed delivery reports</dd>
     <dt>Twilio Verify</dt><dd>Sending and checking OTPs by SMS and WhatsApp</dd>
-    <dt>MSG91</dt><dd>Sending, checking and sending again by SMS, and Flow SMS</dd>
+    <dt>MSG91</dt><dd>Sending, checking and sending again by SMS, Flow SMS, and a check of your templates</dd>
     <dt>OpenWA-OTP</dt><dd>Sending and checking OTPs. It is a separate project by someone else</dd>
     <dt>WhatsApp Cloud API</dt><dd>Text and template messages</dd>
   </dl>
@@ -106,6 +106,10 @@ npx mockphone npm run dev</pre><button type="button" id="copy">Copy</button></di
 const start = Date.now(); // before the click
 await page.getByText('Send OTP').click();
 const otp = await waitForOtp('+919876543210', { after: start });</pre>
+
+  <h2>Let your AI coding tool log in too</h2>
+  <p>Tools like Claude Code and Cursor stop at the OTP, because they have no phone. MockPhone lets them read it:</p>
+  <pre>claude mcp add mockphone -- npx mockphone mcp</pre>
 
   <h2>What it does not do</h2>
   <ul>

@@ -14,6 +14,7 @@ if (command === '--help' || command === '-h') {
   console.log(`MockPhone catches the SMS and WhatsApp messages of your project and shows them on a virtual phone.
 
   npx mockphone <command that starts your project>
+  npx mockphone mcp   for AI coding tools: lets them read the phone (see the README)
 
 Examples:
 
@@ -25,9 +26,13 @@ Settings:
   MOCKPHONE_PORT   the port of the phone's own page (normally 4000)
   NODE_ENV         MockPhone is off when this is "production"
 
-OpenWA-OTP or your own SMS company: describe it in mockphone.config.mjs, see the README.
+MSG91 templates, OpenWA-OTP or your own SMS company: describe them in mockphone.config.mjs, see the README.
 
 More: https://github.com/Helal-Uddin-916/mockphone`);
+  process.exit();
+}
+if (command === 'mcp' && !args.length) {
+  await (await import('./mcp.js')).serve();
   process.exit();
 }
 if (!command) {
@@ -47,7 +52,7 @@ if (process.env.NODE_ENV === 'production') {
   env.MOCKPHONE_HOSTS = own.map(({ host }) => host).join(',');
   env.MOCKPHONE_PORT = String(port);
   env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --import=${new URL('./register.js', import.meta.url).href}`.trim();
-  console.log(`\n  MockPhone is on. Open your website and send an OTP.\n  The phone also has its own page: http://localhost:${port}${own.length ? `\n  From your config file: ${own.map(({ host }) => host).join(', ')}` : ''}\n`);
+  console.log(`\n  MockPhone is on. Open your website and send an OTP.\n  The phone also has its own page: http://localhost:${port}${own.length ? `\n  From your config file: ${[...new Set(own.map(({ host, name = host }) => name))].join(', ')}` : ''}\n`);
 }
 
 // Windows needs a shell to find commands like npm, and a shell needs quotes around names with spaces.
