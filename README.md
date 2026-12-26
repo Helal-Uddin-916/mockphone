@@ -1,16 +1,24 @@
 # MockPhone
 
-**A virtual phone for testing OTPs while you build.** Your website sends an SMS or a WhatsApp message with its normal code. MockPhone catches it and shows it on a phone in the corner of your page.
+**A pretend phone on your screen, so you can test OTP logins without a real phone or real messages.**
 
-- No real message is sent, and you need no paid account.
-- You do not change your code.
-- It has no dependencies.
+An OTP is the code that a website sends to your phone when you log in. If you build such a login, you test it again and again: send a real message, pick up your phone, wait, type the code.
+
+With MockPhone, the code appears at once on a phone in the corner of your page. One click fills it in.
 
 ![Typing a phone number on a login page. A virtual phone slides up with the OTP, one click fills it in, and the login works.](docs/phone.gif)
 
 **[Try the phone in your browser](https://helal-uddin-916.github.io/mockphone/)**, without installing anything.
 
-It works with Node.js projects that use Twilio, Twilio Verify, MSG91, OpenWA-OTP or the WhatsApp Cloud API.
+## Why use it?
+
+- **No real phone.** The phone is on your page.
+- **No cost.** Test messages are not really sent, and you need no paid account.
+- **No waiting and no typing.** One click fills in the OTP.
+- **Test what goes wrong**, like an OTP that comes late or never.
+- **Your code for sending stays the same.** MockPhone has no dependencies.
+
+It is for Node.js projects that use Twilio, Twilio Verify, MSG91, the WhatsApp Cloud API or OpenWA-OTP. It does not work with login services like Firebase and Supabase, or with email. See [what works, and what does not](#what-works-and-what-does-not).
 
 ## Start in 30 seconds
 
@@ -119,7 +127,7 @@ The text of your templates is in your MSG91 account, so the phone cannot show it
 
 ### OpenWA-OTP
 
-[OpenWA-OTP](https://github.com/UmangSattawan/OpenWA-OTP) sends real OTPs from your own WhatsApp number. With MockPhone you can build and test your login without sending any, so your tests don't put your number at risk.
+[OpenWA-OTP](https://github.com/UmangSattawan/OpenWA-OTP) is a separate project by someone else. It sends real OTPs from your own WhatsApp number. With MockPhone you can build and test your login without sending any, so your tests don't put your number at risk.
 
 Your project calls it like always:
 
