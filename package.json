@@ -1,7 +1,7 @@
 {
   "name": "mockphone",
-  "version": "1.2.0",
-  "description": "A virtual phone for testing SMS and WhatsApp OTPs while you build. No code changes, no paid account.",
+  "version": "1.2.1",
+  "description": "A pretend phone on your screen, so you can test SMS and WhatsApp OTP logins without a real phone or real messages.",
   "type": "module",
   "bin": { "mockphone": "src/cli.js" },
   "exports": {
