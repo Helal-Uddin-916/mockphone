@@ -338,6 +338,7 @@ It checks only an SMS whose real text it knows: Twilio messages, MSG91 templates
 - **The phone covers something?** Click the arrows at the top of the phone to move it to the other side.
 
 - **Any 10-digit number works**, real or not, with or without +91. It is always an Indian number.
+- **How it finds the OTP:** it looks next to words like "OTP" or "code" first, and then takes the longest number with 4 to 8 digits. Prices like `Rs 2500` are skipped, and `507-240` becomes `507240`.
 - **Other countries work too.** Write the `+` and the country code, like `+15558675310`, with 8 to 15 digits in total. WhatsApp numbers also work without the `+`, but then the terminal reminds you to add it.
 - **Every number gets its own phone.**
 - **A wrong number gets the same error** that Twilio gives, so you can test that too.

@@ -38,3 +38,25 @@ export function autofillLine(text) {
   if (host) return { host, code };
   return /@[\w-]+(\.[\w-]+)+\s+(\S+\s+)?#\w|#\w+\s+@[\w-]+\.\w/.test(text) ? { wrong: true } : null;
 }
+
+// Prices, like "Rs 2500", "₹2,500.00" or "2500 INR". In "482913 Rs 2500" the price is only the second number.
+const PRICE = /(?:\b(?:rs|inr|usd|eur|gbp|aed)\b\.?|[₹$€£])\s*\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s*(?:rs|inr|rupees|usd|eur|gbp|aed)\b(?!\.?\s*\d)/gi;
+const WORD = String.raw`\b(?:otp|code|pin|password|passcode)\b`;
+const NUMBER = String.raw`(\b\d{4,8}\b|(?<![\w-]|\d )\d{3}[- ]\d{3}(?![\w-]| \d))`; // also 507-240 and 507 240
+const PLACES = [
+  `${NUMBER} is (?:your|the)\\b[^.!?\\n]*?${WORD}`, // 482913 is your OTP
+  `${WORD}\\W{0,4}${NUMBER}`, // OTP: 482913
+  `${WORD}[^.!?\\n]*?(?:\\bis\\b|[:=])\\s*${NUMBER}`, // Your OTP for the card ending 4321 is 482913
+  `\\b(?:use|enter)\\s+${NUMBER}`, // Use 482913 to log in
+].map((place) => new RegExp(place, 'i'));
+
+/** Finds the OTP in a text: the number next to a word like "OTP", or else the longest number. Prices are skipped. */
+export function findCode(text) {
+  const rest = text.replace(PRICE, (price) => ' '.repeat(price.length));
+  for (const place of PLACES) {
+    const found = rest.match(place)?.[1];
+    if (found) return found.replace(/\D/g, '');
+  }
+  const numbers = rest.match(/\b\d{4,8}\b/g) ?? [];
+  return numbers.reduce((best, one) => (one.length > best.length ? one : best), '') || null;
+}

@@ -71,6 +71,13 @@ test('other websites cannot read this address', async () => {
   assert.equal((await get('/messages', { Host: 'other-site.example' })).status, 403);
 });
 
+test('waitForOtp gets the OTP and not the price of a payment', async () => {
+  const to = newNumber();
+  const start = Date.now() - 1;
+  await sms(to, 'Your OTP for a payment of Rs 2500 is 482913');
+  assert.equal(await waitForOtp(to, { port, after: start }), '482913');
+});
+
 test('waitForOtp waits for a new OTP and never returns the old one', async () => {
   const to = newNumber();
   await sms(to, 'Your OTP is 111111');

@@ -10,7 +10,7 @@ import { fullNumber, reply } from './services/shared.js';
 import { twilioMessages } from './services/twilio-messages.js';
 import { twilioVerify } from './services/twilio-verify.js';
 import { whatsapp } from './services/whatsapp.js';
-import { autofillLine, smsParts } from './text.js';
+import { autofillLine, findCode, smsParts } from './text.js';
 
 const services = new Map([['api.twilio.com', twilioMessages], ['verify.twilio.com', twilioVerify], ['graph.facebook.com', whatsapp], ['control.msg91.com', msg91], ['api.msg91.com', msg91]]);
 
@@ -65,8 +65,8 @@ function setProblem(res, body) {
 /** "realText" says that the phone company gets exactly this text. Then its length can be checked. */
 function arrive({ realText, ...message }) {
   const autofill = message.app === 'sms' ? autofillLine(message.text) : null;
-  // "code" is the OTP. A service that knows it passes it. Otherwise it is in the autofill line, or it is the first number with 4 to 8 digits.
-  const code = autofill?.code ?? message.text.match(/\b\d{4,8}\b/)?.[0] ?? null;
+  // "code" is the OTP. A service that knows it passes it. Otherwise it is in the autofill line or somewhere in the text.
+  const code = autofill?.code ?? findCode(message.text);
   const saved = { id: randomBytes(6).toString('hex'), time: Date.now(), code, ...(realText && message.app === 'sms' && smsParts(message.text)), ...(autofill && { autofill }), ...message };
   messages.push(saved);
   if (messages.length > 200) messages.shift();
