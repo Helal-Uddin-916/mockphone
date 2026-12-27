@@ -12,7 +12,7 @@ MockPhone puts a pretend phone in the corner of your page. The code appears ther
 
 ## Why use it?
 
-- **Test what goes wrong**, like an OTP that comes late or never, or an old one that comes after the new one. That is hard to do with a real SMS.
+- **Test what goes wrong**, like an OTP that comes late or never, an old one that comes after the new one, or an SMS company that refuses to send. That is hard to do with a real SMS.
 - **Start before your SMS account is ready.** Test messages are not really sent, so you need no paid account.
 - **Use any number.** Invented numbers and other countries work too.
 - **No waiting and no typing.** One click fills in the OTP.
