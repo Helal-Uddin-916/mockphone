@@ -67,18 +67,18 @@ footer { padding-block: 72px 48px; color: var(--soft); font-size: 15px; }
     <label for="otp">Enter the OTP from the phone</label>
     <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="otp-error">
     <div class="error" id="otp-error" role="alert"></div>
-    <div class="row"><button>Log in</button><button class="quiet" type="button" id="change">Change number</button></div>
+    <div class="row"><button>Log in</button><button class="quiet" type="button" id="resend">Send again</button><button class="quiet" type="button" id="change">Change number</button></div>
   </form>
   <div class="done" id="step-done" hidden>
     <strong>You are logged in</strong>
-    <p class="soft">Now choose “OTP comes late” under “Test a problem” on the phone, and try again.</p>
+    <p class="soft">Now choose “Old OTP comes last” under “Test a problem” on the phone, and try again. Then click “Send again” and type the OTP that comes last.</p>
     <button type="button" id="again">Try again</button>
   </div>
   <p class="soft">This demo runs only in your browser. The number is not sent anywhere.</p>
 
   <h2>Why use it?</h2>
   <ul>
-    <li><strong>Test what goes wrong,</strong> like a code that comes late or never. That is hard to do with a real SMS.</li>
+    <li><strong>Test what goes wrong,</strong> like a code that comes late or never, or an old code that comes after the new one. That is hard to do with a real SMS.</li>
     <li><strong>Start before your SMS account is ready.</strong> Test messages are not really sent, so you need no paid account.</li>
     <li><strong>Use any number.</strong> Invented numbers and other countries work too.</li>
     <li><strong>No waiting and no typing.</strong> One click fills in the code.</li>

@@ -57,6 +57,7 @@ app.post('/send-otp', async (req, res) => {
     else await (service === 'whatsapp' ? sendWhatsApp : sendSms)(mobile, otp);
   } catch (error) {
     if ([60202, 60203].includes(error.code)) return res.status(429).json({ message: 'Too many tries. Wait 10 minutes.' });
+    if ([20429, 131056].includes(error.code)) return res.status(429).json({ message: 'Too many messages. Try again in a few minutes.' });
     const wrongNumber = [21211, 21604, 60200, 131009, 'wrong-number'].includes(error.code);
     return res.status(wrongNumber ? 400 : 502).json({ message: wrongNumber ? 'Enter 10 digits, or a number with + and the country code.' : 'The OTP could not be sent. Try again.' });
   }

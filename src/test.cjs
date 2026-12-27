@@ -53,7 +53,7 @@ async function waitFor(name, to, { app, after = Date.now(), timeout = 10_000, po
 function advice(mine, all, { app, since, phone, problem, wanted }) {
   if (!all) return `MockPhone is not running on ${phone}.\n- Start your project with it: npx mockphone npm run dev\n- If the terminal shows another port, pass it, like { port: 4001 }.`;
   const tips = [];
-  if (problem) tips.push(`"Test a problem" is on for this number: ${{ late: 'messages come 10 seconds late, so wait longer, like { timeout: 20000 }', lost: 'messages are not delivered', off: 'the phone is switched off' }[problem]}. Choose "Normal" on the phone to turn it off.`);
+  if (problem) tips.push(`"Test a problem" is on for this number: ${{ late: 'messages come 10 seconds late, so wait longer, like { timeout: 20000 }', lost: 'messages are not delivered', off: 'the phone is switched off', swapped: 'the first message waits until you send again', refused: 'the SMS company refuses to send' }[problem]}. Choose "Normal" on the phone to turn it off.`);
   const before = mine.find(wanted);
   const isNew = (message) => message.time > since;
   if (before) tips.push(`${before.code ? 'An OTP' : 'A message'} came ${((since - before.time) / 1000).toFixed(1)} seconds before you started waiting. If that is the one you want, save the time before you click: const start = Date.now(); then use { after: start }.`);

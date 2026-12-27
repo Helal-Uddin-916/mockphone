@@ -18,23 +18,49 @@ const messages = [];
 const screens = new Set();
 
 // Problems that the developer turned on, for each phone number. "stopped" and "coming" count its messages.
-export const PROBLEMS = ['late', 'lost', 'off'];
+export const PROBLEMS = ['late', 'lost', 'off', 'swapped', 'refused'];
 const LATE = 10_000;
+const SWAPPED = 3000; // the old message comes this long after the new one
+const held = new Map(); // full number -> how to let its waiting message go, for "swapped"
 const numbers = new Map(); // full number -> { problem, stopped, coming }
 const stateOf = (to) => numbers.get(to) ?? numbers.set(to, { problem: null, stopped: 0, coming: 0 }).get(to);
 const tell = (update) => { for (const screen of screens) screen.write(`data: ${JSON.stringify(update)}\n\n`); };
 const tellNumbers = (about) => tell({ numbers: Object.fromEntries(numbers), about });
 
-/** Every service calls this. Returns what happens to the message: { problem, wait }, wait is in milliseconds. */
+/** Every service calls this. Returns what happens to the message: { problem, wait, arrived }. wait is in milliseconds, and arrived is a promise. */
 function deliver(message) {
   const state = stateOf(message.to);
   const { problem } = state;
   const about = { to: message.to, app: message.app };
-  if (!problem) {
+  if (problem === 'refused') console.log(`  MockPhone: "Too many requests" does nothing here, because ${message.from} has no documented answer for it`);
+  if (!problem || problem === 'refused') {
     arrive(message);
     return { problem, wait: 0 };
   }
   const name = `${message.app === 'sms' ? 'SMS' : 'WhatsApp'} to ${message.to}`;
+  if (problem === 'swapped') {
+    const release = held.get(message.to);
+    if (release) {
+      arrive(message);
+      release(SWAPPED);
+      return { problem, wait: 0 };
+    }
+    console.log(`  MockPhone: ${name} waits until you send again, because you test a problem`);
+    state.coming += 1;
+    const arrived = new Promise((resolve) => {
+      held.set(message.to, (time) => {
+        held.delete(message.to);
+        setTimeout(() => {
+          state.coming -= 1;
+          arrive(message);
+          tellNumbers();
+          resolve();
+        }, time);
+      });
+    });
+    tellNumbers(about);
+    return { problem, wait: 0, arrived };
+  }
   if (problem === 'late') {
     console.log(`  MockPhone: ${name} comes in ${LATE / 1000} seconds, because you test a problem`);
     state.coming += 1;
@@ -51,6 +77,16 @@ function deliver(message) {
   return { problem, wait: problem === 'late' ? LATE : 0 };
 }
 
+/** A service that knows how the real one refuses "too many requests" asks this first. If true, it answers with that error. */
+deliver.refuses = ({ to, app }) => {
+  const state = stateOf(to);
+  if (state.problem !== 'refused') return false;
+  console.log(`  MockPhone: ${app === 'sms' ? 'SMS' : 'WhatsApp'} to ${to} is refused, because you test a problem`);
+  state.stopped += 1;
+  tellNumbers({ to, app });
+  return true;
+};
+
 function setProblem(res, body) {
   let wanted = {};
   try { wanted = JSON.parse(body) ?? {}; } catch { /* the answer below explains it */ }
@@ -58,6 +94,7 @@ function setProblem(res, body) {
   const problem = wanted.problem ?? null;
   if (!to || (problem && !PROBLEMS.includes(problem))) return reply(res, 400, { message: `Send a phone number and a problem: null, ${PROBLEMS.join(', ')}.` });
   Object.assign(stateOf(to), { problem, stopped: 0 });
+  if (problem !== 'swapped') held.get(to)?.(0); // a waiting message is not lost
   tellNumbers();
   res.writeHead(204).end();
 }

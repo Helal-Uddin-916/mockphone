@@ -97,6 +97,15 @@ test('OpenWA-OTP: wrong numbers and missing values are errors, and other calls a
   assert.equal(call('send', { phone }, { method: 'GET' })[0], 501);
 });
 
+test('OpenWA-OTP: "Too many requests" has the same answer as its own waiting time', () => {
+  const answer = {};
+  const res = { writeHead: (status) => { answer.status = status; }, end: (text) => { answer.body = JSON.parse(text); } };
+  const deliver = () => assert.fail('nothing may arrive');
+  deliver.refuses = () => true;
+  openwaOtp({ recipientCooldownSeconds: 0 })({ method: 'POST', url: '/api/v1/apps/a/send-otp', headers: { 'x-api-key': 'k', 'content-type': 'application/json' } }, res, '/api/v1/apps/a/send-otp', JSON.stringify({ phone: '9876543210' }), deliver);
+  assert.deepEqual([answer.status, answer.body.retryAfter], [429, 60]);
+});
+
 test('OpenWA-OTP on this computer is caught by its port, and other ports are not touched', () => {
   const testFile = JSON.stringify(pathToFileURL(fileURLToPath(new URL('../src/test.cjs', import.meta.url))).href);
   const folder = project({

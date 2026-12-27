@@ -68,7 +68,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
   <div class="top"><span class="clock"></span><button class="move" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h12M5 5L2 8l3 3M11 5l3 3-3 3"/></svg></button><button class="close" type="button" aria-label="Close virtual phone"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
   <p class="label">Virtual phone: no real messages are sent</p>
   <div class="who"><label for="number">This phone's number</label><select id="number"></select></div>
-  <div class="problem"><label for="problem">Test a problem</label><select id="problem"><option value="">Normal</option><option value="late">OTP comes late</option><option value="lost">OTP is not delivered</option><option value="off">Phone is switched off</option></select></div>
+  <div class="problem"><label for="problem">Test a problem</label><select id="problem"><option value="">Normal</option><option value="late">OTP comes late</option><option value="lost">OTP is not delivered</option><option value="off">Phone is switched off</option><option value="swapped">Old OTP comes last</option><option value="refused">Too many requests</option></select></div>
   <p class="alert" role="status" hidden></p>
   <div class="tabs" role="tablist"><button type="button" role="tab" data-app="sms">SMS</button><button type="button" role="tab" data-app="whatsapp">WhatsApp</button></div>
   <div class="list" role="log" aria-live="polite" tabindex="0"></div>
@@ -112,8 +112,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--sms); outl
     $('.problem').hidden = !number;
     $('#problem').value = problem ?? '';
     const count = (n, one, more) => (n === 0 ? '' : n === 1 ? ` 1 message ${one}.` : ` ${n} messages ${more}.`);
-    const alerts = { late: 'Problem is on: messages come 10 seconds late.', lost: 'Problem is on: messages are not delivered.', off: 'Problem is on: this phone is switched off.' };
-    $('.alert').textContent = `${alerts[problem] ?? ''}${count(stopped, 'was stopped', 'were stopped')}${count(coming, 'is on its way', 'are on their way')}`.trim();
+    const alerts = { late: 'Problem is on: messages come 10 seconds late.', lost: 'Problem is on: messages are not delivered.', off: 'Problem is on: this phone is switched off.', swapped: 'Problem is on: the old OTP comes after the new one.', refused: 'Problem is on: the SMS company refuses to send.' };
+    $('.alert').textContent = `${alerts[problem] ?? ''}${count(stopped, 'was stopped', 'were stopped')}${problem === 'swapped' && coming ? ' 1 message is waiting. Send again on your page.' : count(coming, 'is on its way', 'are on their way')}`.trim();
     $('.alert').hidden = !$('.alert').textContent;
 
     const mine = messages.filter((message) => message.to === number && message.app === app);

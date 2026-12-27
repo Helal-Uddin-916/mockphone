@@ -31,9 +31,10 @@ export function openwaOtp(settings = {}) {
   function send(res, key, app, body, deliver) {
     const phone = readPhone(body.phone);
     if (phone.length < 10 || phone.length > 15) return fail(res, 400, 'Provide a valid mobile number (e.g. 9876543210 or 919876543210).');
-    const retryAfter = Math.ceil(((cooldowns.get(phone) ?? 0) - Date.now()) / 1000);
+    const refused = deliver.refuses?.({ app: 'whatsapp', to: `+${phone}` });
+    const retryAfter = refused ? recipientCooldownSeconds || NORMAL.recipientCooldownSeconds : Math.ceil(((cooldowns.get(phone) ?? 0) - Date.now()) / 1000);
     if (retryAfter > 0) {
-      console.log(`  MockPhone: no new OTP for +${phone}, because OpenWA-OTP waits ${recipientCooldownSeconds} seconds. To change it, set recipientCooldownSeconds in your config file`);
+      if (!refused) console.log(`  MockPhone: no new OTP for +${phone}, because OpenWA-OTP waits ${recipientCooldownSeconds} seconds. To change it, set recipientCooldownSeconds in your config file`);
       return reply(res, 429, { ok: false, error: `Please wait ${retryAfter}s before requesting another OTP for this number.`, retryAfter });
     }
     const to = fullNumber(`+${phone}`);

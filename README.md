@@ -12,7 +12,7 @@ MockPhone puts a pretend phone in the corner of your page. The code appears ther
 
 ## Why use it?
 
-- **Test what goes wrong**, like an OTP that comes late or never. That is hard to do with a real SMS.
+- **Test what goes wrong**, like an OTP that comes late or never, or an old one that comes after the new one. That is hard to do with a real SMS.
 - **Start before your SMS account is ready.** Test messages are not really sent, so you need no paid account.
 - **Use any number.** Invented numbers and other countries work too.
 - **No waiting and no typing.** One click fills in the OTP.
@@ -198,8 +198,30 @@ In real life an OTP can come late, or never. Choose a problem in the **Test a pr
 | OTP comes late | The message arrives after 10 seconds |
 | OTP is not delivered | The message never arrives |
 | Phone is switched off | The screen is dark, and messages never arrive, also not later |
+| Old OTP comes last | The first message waits until you send again. Then the new one arrives, and the old one 3 seconds later |
+| Too many requests | The SMS company refuses to send, so nothing arrives |
 
-Your code gets the same answer as always, because the real service does not know about the problem yet either.
+Your code gets the same answer as always, because the real service does not know about the problem yet either. Only with "Too many requests" it gets an error.
+
+### An old OTP after the new one
+
+A customer waits for a slow SMS and clicks "Send again". The new OTP comes first, and then the old one. They type the one that came last, and it is wrong. What does your page say?
+
+Choose **Old OTP comes last**, send an OTP, and click "Send again" on your page. This also works if your page locks that button for a minute. Twilio Verify, and sending again with MSG91, keep the same OTP, so there both messages have the same number.
+
+### Too many requests
+
+Your code gets the error of the real service:
+
+| Service | Error |
+| --- | --- |
+| Twilio messages | Status 429, code [20429](https://www.twilio.com/docs/api/errors/20429) |
+| Twilio Verify | Status 429, code [60203](https://www.twilio.com/docs/api/errors/60203) |
+| WhatsApp Cloud API | Code [131056](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes). WhatsApp does not document the status, so MockPhone uses 400 |
+| MSG91, sending again | Status 200 with `"type": "error"` and `OTP retry count maxed out` |
+| OpenWA-OTP | Status 429 with `retryAfter` |
+
+It does nothing for the first OTP and Flow of MSG91, because MSG91 does not document such an error, and for your own SMS company. There the message arrives, and the terminal says it.
 
 ### Delivery reports
 
@@ -281,7 +303,7 @@ Start your project with `npx mockphone` as always, and ask the AI, for example: 
 | --- | --- |
 | `get_otp` | Get the newest OTP of a phone number, or wait for it |
 | `read_messages` | Read the last 20 messages |
-| `test_problem` | Make OTPs late or lost, or switch the phone off |
+| `test_problem` | Turn on any choice of "Test a problem" |
 
 The AI needs its own browser tool to click on your page. It sees only the messages on the virtual phone. If MockPhone does not use port 4000, set `MOCKPHONE_PORT` for the MCP server too.
 

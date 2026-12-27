@@ -241,7 +241,24 @@ async function shopProblems(browser, project) {
     await choose('Normal');
     await send();
     await texts.nth(2).waitFor();
+    await choose('Old OTP comes last');
+    await send();
+    await phone.getByText('1 message is waiting. Send again on your page.').waitFor();
+    assert.equal(await texts.count(), 3);
+    await picture('swapped');
+    await send();
+    await texts.nth(4).waitFor();
+    const codes = await phone.locator('.use').allTextContents();
+    assert.notEqual(codes.at(-1), codes.at(-2));
     assert.deepEqual(errors, []);
+    await choose('Too many requests');
+    await page.goto(project.url);
+    await page.fill('#mobile', '90000 00001');
+    await page.click('button[value="sms"]');
+    await page.getByText('Too many messages. Try again in a few minutes.').waitFor();
+    await phone.getByText('Problem is on: the SMS company refuses to send. 1 message was stopped.').waitFor();
+    assert.equal(await texts.count(), 5);
+    await picture('refused');
   } finally {
     await context.close();
   }
@@ -281,6 +298,24 @@ async function website(browser) {
     await phone.locator('#problem').selectOption({ label: 'OTP is not delivered' });
     await page.getByRole('button', { name: 'Send OTP by SMS' }).click();
     await phone.getByText('1 message was stopped.').waitFor();
+    await phone.locator('#problem').selectOption({ label: 'Old OTP comes last' });
+    const texts = phone.locator('.text');
+    const before = await texts.count();
+    await page.getByRole('button', { name: 'Send again' }).click();
+    await phone.getByText('1 message is waiting. Send again on your page.').waitFor();
+    await page.getByRole('button', { name: 'Send again' }).click();
+    await texts.nth(before + 1).waitFor();
+    await phone.locator('.use').last().click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await page.getByText('Wrong OTP. You asked for more than one, so try the other one.').waitFor();
+    if (process.env.MOCKPHONE_PICTURES) await page.screenshot({ path: path.join(process.env.MOCKPHONE_PICTURES, 'site-swapped.png') });
+    await phone.locator('.use').nth(before).click();
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await page.getByText('You are logged in').waitFor();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await phone.locator('#problem').selectOption({ label: 'Too many requests' });
+    await page.getByRole('button', { name: 'Send OTP by SMS' }).click();
+    await page.getByText('We cannot send an OTP right now.').waitFor();
     assert.deepEqual(errors, []);
     assert.deepEqual(calls, [], 'the website calls nobody');
   } finally {

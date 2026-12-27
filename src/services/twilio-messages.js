@@ -19,6 +19,8 @@ export function twilioMessages(req, res, path, body, deliver) {
 
   remindCountryCode(to);
   const app = to.startsWith('whatsapp:') ? 'whatsapp' : 'sms';
+  // https://www.twilio.com/docs/api/errors/20429
+  if (deliver.refuses?.({ app, to: fullNumber(to) })) return twilioError(res, 429, 20429, 'Too Many Requests');
   const outcome = deliver({ app, to: fullNumber(to), from: from.replace('whatsapp:', ''), text, realText: true });
   const sid = randomId('SM');
   const now = new Date().toUTCString().replace('GMT', '+0000');

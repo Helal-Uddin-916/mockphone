@@ -90,7 +90,7 @@ test('AI tools: a problem can be tested, and an empty phone explains what to che
 test('AI tools: mistakes have a clear answer, and the connection stays open', async () => {
   assert.match((await ai.use('get_otp', {})).error, /needs a phone_number/);
   assert.match((await ai.use('get_otp', { phone_number: '12' })).error, /is not a phone number/);
-  assert.match((await ai.use('test_problem', { phone_number: '+919876500002', problem: 'x' })).error, /must be normal, late, lost or off/);
+  assert.match((await ai.use('test_problem', { phone_number: '+919876500002', problem: 'x' })).error, /must be one of: normal, late, lost, off, swapped, refused/);
   assert.equal((await ai.ask('tools/call', { name: 'toString' })).error.code, -32602);
   assert.equal((await ai.ask('nothing')).error.code, -32601);
   const broken = new Promise((resolve) => ai.waiting.set(null, resolve));

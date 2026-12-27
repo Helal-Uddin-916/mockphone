@@ -113,7 +113,8 @@ function retry(req, res, key, query, deliver) {
   const to = read(mobile);
   const one = pending.get(`${key} ${to}`);
   if (!one || Date.now() >= one.until) return bad(res, 'No OTP request found to retryotp');
-  if (one.retries >= MAX_RETRIES) return bad(res, 'OTP retry count maxed out');
+  // Only sending again has a documented limit: https://msg91.com/help/all-about-the-429-rate-limit-error
+  if (one.retries >= MAX_RETRIES || deliver.refuses?.({ app: 'sms', to })) return bad(res, 'OTP retry count maxed out');
   one.retries += 1;
   deliver({ app: 'sms', to, from: 'MSG91', ...one.message, code: one.code });
   good(res, { message: 'retry send successfully' });

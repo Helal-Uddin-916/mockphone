@@ -41,7 +41,7 @@ export function isAddress(address) {
 }
 
 /** Sends "sent", and then "delivered" or "undelivered". "outcome" is what the phone did with the message. */
-export async function sendReports({ address, authorization = '', app, viaService, fields, outcome: { problem, wait = 0 } }) {
+export async function sendReports({ address, authorization = '', app, viaService, fields, outcome: { problem, wait = 0, arrived } }) {
   if (!isOnThisComputer(address)) {
     sayOnce(`no delivery report was sent to ${address}, because it is not on this computer. Use an address with localhost while you test`);
     return;
@@ -65,7 +65,7 @@ export async function sendReports({ address, authorization = '', app, viaService
   await pause(200);
   if (viaService) await report('queued');
   await report('sent');
-  await pause(Math.max(300, wait - (Date.now() - start)));
+  await Promise.all([pause(Math.max(300, wait - (Date.now() - start))), arrived]);
   const stopped = problem === 'lost' || problem === 'off';
   const error = stopped && ERRORS[app][problem];
   if (stopped && !error) return;

@@ -107,6 +107,66 @@ test('a problem works for every service, only for its own number, and can be tur
   assert.equal((await received(to)).length, 1); // only the new one
 });
 
+test('problem "swapped": the first OTP waits until the next one, and then comes after it, and so does its report', async () => {
+  const to = newNumber();
+  await choose(to, 'swapped');
+  await send(to, { Body: 'Your OTP is 111111', StatusCallback: address('/swapped') });
+  await pause(700);
+  assert.equal((await received(to)).length, 0);
+  assert.deepEqual(short(reportsOf('/swapped')), [['sent', undefined]]);
+  const start = Date.now();
+  await send(to, { Body: 'Your OTP is 222222' });
+  assert.deepEqual((await received(to)).map(({ code }) => code), ['222222']);
+  await until(() => reportsOf('/swapped').length === 2, 5000);
+  const [last, first] = await received(to);
+  assert.deepEqual([last.code, first.code], ['111111', '222222']);
+  assert.ok(last.time - start >= 2900 && last.time - start < 4000, String(last.time - start));
+  assert.equal(reportsOf('/swapped')[1].fields.MessageStatus, 'delivered');
+});
+
+test('problem "swapped": a waiting message is not lost when you turn it off', async () => {
+  const to = newNumber();
+  await choose(to, 'swapped');
+  await send(to);
+  await choose(to, 'swapped'); // choosing it again changes nothing
+  await pause(50);
+  assert.equal((await received(to)).length, 0);
+  await choose(to, null);
+  await pause(50);
+  assert.equal((await received(to)).length, 1);
+  await send(to);
+  assert.equal((await received(to)).length, 2);
+});
+
+test('problem "refused": every service answers with its own error, and nothing arrives', async () => {
+  const to = newNumber();
+  const msg91 = async (path) => {
+    const response = await fetch(`${phone}/service/control.msg91.com/api/v5/${path}&mobile=${to.slice(1)}`, { method: path.includes('retry') ? 'GET' : 'POST', headers: { authkey: 'k' } });
+    return { status: response.status, body: await response.json() };
+  };
+  const whatsapp = async () => {
+    const response = await fetch(`${phone}/service/graph.facebook.com/v21.0/1/messages`, { method: 'POST', body: JSON.stringify({ to, type: 'text', text: { body: 'Your OTP is 123456' } }) });
+    return { status: response.status, body: await response.json() };
+  };
+  await msg91('otp?template_id=x');
+  await choose(to, 'refused');
+  const sms = await send(to, { StatusCallback: address('/refused') });
+  assert.deepEqual([sms.status, sms.body.code, sms.body.message], [429, 20429, 'Too Many Requests']);
+  const verify = await service('verify.twilio.com', '/v2/Services/VAx/Verifications', { To: to, Channel: 'sms' });
+  assert.deepEqual([verify.status, verify.body.code], [429, 60203]);
+  assert.deepEqual([(await whatsapp()).body.error.code, (await whatsapp()).status], [131056, 400]);
+  assert.deepEqual((await msg91('otp/retry?retrytype=text&authkey=k')).body, { type: 'error', message: 'OTP retry count maxed out' });
+  assert.equal((await received(to)).length, 1, 'only the message from before');
+  // MSG91 does not document an error for a new OTP, so it arrives, and the terminal says it.
+  assert.equal((await msg91('otp?template_id=x')).body.type, 'success');
+  assert.equal((await received(to)).length, 2);
+  await until(() => /"Too many requests" does nothing here, because MSG91/.test(output));
+  assert.match(output, /"Too many requests" does nothing here, because MSG91/);
+  await choose(to, null);
+  assert.equal((await send(to)).status, 201);
+  assert.equal(reportsOf('/refused').length, 0);
+});
+
 test('a wrong problem or number is refused', async () => {
   assert.equal((await choose(newNumber(), 'explode')).status, 400);
   assert.equal((await choose('123', 'late')).status, 400);

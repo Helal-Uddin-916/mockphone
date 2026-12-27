@@ -43,7 +43,8 @@ function send(req, res, service, form, deliver) {
 
   const key = keyOf(service, to);
   let one = pending.get(key);
-  if (one && one.attempts.length >= MAX_SENDS) return twilioError(res, 429, 60203, 'Max send attempts reached');
+  // https://www.twilio.com/docs/api/errors/60203
+  if (one?.attempts.length >= MAX_SENDS || deliver.refuses?.({ app: channel, to: fullNumber(to) })) return twilioError(res, 429, 60203, 'Max send attempts reached');
   if (!one) {
     const user = Buffer.from((req.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString().split(':')[0];
     one = {

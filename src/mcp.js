@@ -8,6 +8,7 @@ const VERSION = '2026-07-28';
 const OLD_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const RECENT = 120_000; // an OTP that is older than this is not from the login that is tested now
 const CHECK_EVERY = 100;
+const PROBLEMS = ['normal', 'late', 'lost', 'off', 'swapped', 'refused'];
 
 const serverInfo = { name: 'mockphone', version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version };
 const instructions = 'MockPhone catches the SMS and WhatsApp messages of a project on this computer. To test an OTP login: start the project with "npx mockphone <start command>", open it on localhost, send the OTP on the page, call get_otp with the same phone number, and type the code into the page. No real message is sent, so use an invented number like +919876543210.';
@@ -29,8 +30,8 @@ const tools = [
   },
   {
     name: 'test_problem',
-    description: 'Tests what the page does when an OTP has a problem: "late" (10 seconds late), "lost" (never arrives), "off" (the phone is switched off). It stays on for this number until you set "normal".',
-    inputSchema: { type: 'object', properties: { phone_number: phoneNumber, problem: { type: 'string', enum: ['normal', 'late', 'lost', 'off'] } }, required: ['phone_number', 'problem'] },
+    description: 'Tests what the page does when an OTP has a problem: "late" (10 seconds late), "lost" (never arrives), "off" (the phone is switched off), "swapped" (the first OTP waits until you send again, then the new one arrives and the old one 3 seconds after it), "refused" (the SMS company answers with "too many requests"). It stays on for this number until you set "normal".',
+    inputSchema: { type: 'object', properties: { phone_number: phoneNumber, problem: { type: 'string', enum: PROBLEMS } }, required: ['phone_number', 'problem'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
@@ -77,7 +78,7 @@ const run = {
     return { messages: (await read(to, only)).messages.slice(0, 20) };
   },
   async test_problem({ phone_number: to, problem }) {
-    if (!['normal', 'late', 'lost', 'off'].includes(problem)) throw new Error('The problem must be normal, late, lost or off.');
+    if (!PROBLEMS.includes(problem)) throw new Error(`The problem must be one of: ${PROBLEMS.join(', ')}.`);
     await ask('/problem', { method: 'POST', body: JSON.stringify({ to, problem: problem === 'normal' ? null : problem }) });
     return { phone_number: to, problem };
   },
