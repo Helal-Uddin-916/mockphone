@@ -1,6 +1,6 @@
 {
   "name": "mockphone",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Test what happens when an SMS or WhatsApp OTP is late or never comes, without sending a real message. For Node.js.",
   "type": "module",
   "bin": { "mockphone": "src/cli.js" },
